@@ -33,7 +33,7 @@ export async function getCurrentAppVersion(): Promise<string> {
   } catch {
     // Fallback outside Tauri runtime
   }
-  return '0.2.6';
+  return '0.2.7';
 }
 
 export function compareSemver(a: string, b: string): number {

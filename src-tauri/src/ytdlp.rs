@@ -1239,7 +1239,7 @@ pub async fn probe_formats(
             )
         } else {
             (
-                format!("b[height<={height}][ext=mp4]/b[height<={height}]/b/bv*[height<={height}]"),
+                format!("b[height<={height}][ext=mp4]/b[height<={height}]/b"),
                 (video_sz > 0).then_some(video_sz),
             )
         };
@@ -1338,6 +1338,68 @@ fn parse_structured_progress(line: &str) -> Option<(u64, u64, u64, u64)> {
     let speed_kbps = parse_num_field(parts[3]).map(|bps| bps / 1024).unwrap_or(0);
     let eta_secs = parse_num_field(parts[4]).unwrap_or(0);
     Some((dl_bytes, total_bytes, speed_kbps, eta_secs))
+}
+
+async fn handle_ytdlp_progress_line(
+    download_id: i64,
+    progress_state: &Arc<tokio::sync::Mutex<(u64, u64, u64)>>,
+    line: &str,
+) -> bool {
+    let Some((dl_bytes, total_bytes, speed_kbps, eta_secs)) =
+        parse_structured_progress(line).or_else(|| parse_ytdlp_progress_line(line))
+    else {
+        return false;
+    };
+
+    let (agg_dl, known_total, total_changed_significantly) = {
+        let mut st = progress_state.lock().await;
+        if dl_bytes + 4096 < st.0 {
+            st.1 = st.1.saturating_add(st.0);
+        }
+        st.0 = dl_bytes;
+        let agg = st.1.saturating_add(dl_bytes);
+        let mut notify_total = false;
+        if total_bytes > 0 {
+            let est_total = st.1.saturating_add(total_bytes).max(agg);
+            let diff = est_total.abs_diff(st.2);
+            if st.2 == 0 || diff >= 512 * 1024 {
+                notify_total = true;
+            }
+            if est_total != st.2 {
+                st.2 = est_total;
+            }
+        }
+        (agg, st.2, notify_total)
+    };
+
+    if total_changed_significantly && known_total > 0 {
+        let _ = DownloadRepository::update(
+            download_id,
+            UpdateDownload {
+                total_bytes: Some(known_total as i64),
+                ..Default::default()
+            },
+        )
+        .await;
+        if let Ok(dl) = DownloadRepository::find(download_id).await {
+            Emitter::emit_event("download_item", dl);
+        }
+    }
+
+    YTDLP_PROGRESS.insert(download_id, (agg_dl, known_total));
+    if agg_dl > 0 {
+        Emitter::emit_event(&format!("downloaded_bytes_{download_id}"), agg_dl);
+        Emitter::emit_event(&format!("wrote_bytes_{download_id}"), agg_dl);
+    }
+    Emitter::emit_event(&format!("disk_speed_{download_id}"), speed_kbps);
+    Emitter::emit_event(
+        &format!("speed_and_remaining_{download_id}"),
+        SpeedAndRemaining {
+            speed: speed_kbps,
+            remaining_time: eta_secs,
+        },
+    );
+    true
 }
 
 fn parse_final_filepath(line: &str) -> Option<String> {
@@ -1660,8 +1722,7 @@ async fn spawn_ytdlp_worker(
             if attempt > 0 {
                 cleanup_zero_byte_partials(&parent_dir, &safe_stem);
             }
-            let mut prev_stream_dl: u64 = 0;
-            let mut completed_stream_bytes: u64 = 0;
+            let progress_state = Arc::new(tokio::sync::Mutex::new((0u64, 0u64, known_total)));
 
             let is_web_safari = active_client
                 .as_deref()
@@ -1681,6 +1742,7 @@ async fn spawn_ytdlp_worker(
                 "--encoding",
                 "utf-8",
                 "--newline",
+                "--progress",
                 "--no-playlist",
                 "--continue",
                 "--no-warnings",
@@ -1720,14 +1782,21 @@ async fn spawn_ytdlp_worker(
                     cmd.args([
                         "-S",
                         if is_audio_req {
-                            "proto:m3u8_native"
+                            "acodec:aac,proto:m3u8_native"
                         } else {
-                            "res,proto:m3u8_native"
+                            "res,ext:mp4:m4a,vcodec:h264,acodec:aac,proto:m3u8_native"
                         },
                     ]);
                 } else if !is_audio_req && !is_hls_client {
-                    cmd.args(["-S", "res,fps,hdr:12,proto:http_dash_segments"]);
+                    cmd.args([
+                        "-S",
+                        "res,ext:mp4:m4a,vcodec:h264,acodec:aac,fps,hdr:12,proto:http_dash_segments",
+                    ]);
+                } else if !is_audio_req {
+                    cmd.args(["-S", "res,ext:mp4:m4a,vcodec:h264,acodec:aac"]);
                 }
+            } else if !is_audio_req {
+                cmd.args(["-S", "res,ext:mp4:m4a,vcodec:h264,acodec:aac"]);
             }
             if attempt > 0 {
                 cmd.arg("--force-ipv4");
@@ -1744,8 +1813,15 @@ async fn spawn_ytdlp_worker(
             }
             if is_audio_req && ffmpeg_dir.is_some() {
                 cmd.args(["-x", "--audio-format", "m4a"]);
-            } else if active_format.contains('+') && ffmpeg_dir.is_some() {
-                cmd.args(["--merge-output-format", "mp4"]);
+            } else if !is_audio_req && ffmpeg_dir.is_some() {
+                cmd.args([
+                    "--merge-output-format",
+                    "mp4",
+                    "--remux-video",
+                    "mp4",
+                    "--postprocessor-args",
+                    "Merger+ffmpeg:-movflags +faststart",
+                ]);
             }
             active_cookie.apply(&mut cmd);
 
@@ -1805,6 +1881,7 @@ async fn spawn_ytdlp_worker(
             let out_activity = Arc::clone(&last_activity_ms);
             let out_merging = Arc::clone(&merging);
 
+            let out_progress = Arc::clone(&progress_state);
             let stdout_fut = async {
                 if let Some(out) = stdout {
                     let mut lines = BufReader::new(out).lines();
@@ -1813,6 +1890,7 @@ async fn spawn_ytdlp_worker(
                         if line.trim_start().starts_with("DANDOWN_PP|")
                             || line.contains("[Merger]")
                             || line.contains("[Fixup")
+                            || line.contains("[VideoRemuxer]")
                         {
                             out_merging.store(true, Ordering::Relaxed);
                         }
@@ -1820,64 +1898,33 @@ async fn spawn_ytdlp_worker(
                             final_output_path = Some(fp);
                             continue;
                         }
-                        if let Some((dl_bytes, total_bytes, speed_kbps, eta_secs)) =
-                            parse_structured_progress(&line)
-                                .or_else(|| parse_ytdlp_progress_line(&line))
-                        {
-                            if dl_bytes + 4096 < prev_stream_dl {
-                                completed_stream_bytes =
-                                    completed_stream_bytes.saturating_add(prev_stream_dl);
-                            }
-                            prev_stream_dl = dl_bytes;
-                            let agg_dl = completed_stream_bytes.saturating_add(dl_bytes);
-
-                            if total_bytes > 0 {
-                                let est_total = completed_stream_bytes
-                                    .saturating_add(total_bytes)
-                                    .max(agg_dl);
-                                if est_total != known_total {
-                                    known_total = est_total;
-                                    let _ = DownloadRepository::update(
-                                        download_id,
-                                        UpdateDownload {
-                                            total_bytes: Some(est_total as i64),
-                                            ..Default::default()
-                                        },
-                                    )
-                                    .await;
-                                }
-                            }
-                            YTDLP_PROGRESS.insert(download_id, (agg_dl, known_total));
-                            if agg_dl > 0 {
-                                Emitter::emit_event(
-                                    &format!("downloaded_bytes_{download_id}"),
-                                    agg_dl,
-                                );
-                                Emitter::emit_event(&format!("wrote_bytes_{download_id}"), agg_dl);
-                            }
-                            Emitter::emit_event(&format!("disk_speed_{download_id}"), speed_kbps);
-                            Emitter::emit_event(
-                                &format!("speed_and_remaining_{download_id}"),
-                                SpeedAndRemaining {
-                                    speed: speed_kbps,
-                                    remaining_time: eta_secs,
-                                },
-                            );
-                        }
+                        handle_ytdlp_progress_line(download_id, &out_progress, &line).await;
                     }
                 }
             };
 
             let err_activity = Arc::clone(&last_activity_ms);
             let err_merging = Arc::clone(&merging);
+            let err_progress = Arc::clone(&progress_state);
             let stderr_fut = async {
                 let mut err_buf = String::new();
                 if let Some(err) = stderr {
                     let mut lines = BufReader::new(err).lines();
                     while let Ok(Some(line)) = lines.next_line().await {
                         err_activity.store(now_ms(), Ordering::Relaxed);
-                        if line.contains("[Merger]") || line.contains("[Fixup") {
+                        let trimmed = line.trim_start();
+                        if trimmed.starts_with("DANDOWN_PP|")
+                            || line.contains("[Merger]")
+                            || line.contains("[Fixup")
+                            || line.contains("[VideoRemuxer]")
+                        {
                             err_merging.store(true, Ordering::Relaxed);
+                            if trimmed.starts_with("DANDOWN_PP|") {
+                                continue;
+                            }
+                        }
+                        if handle_ytdlp_progress_line(download_id, &err_progress, &line).await {
+                            continue;
                         }
                         if !err_buf.is_empty() {
                             err_buf.push('\n');
@@ -1893,6 +1940,7 @@ async fn spawn_ytdlp_worker(
             let wait_fut = async {
                 let (_, stderr_txt) = tokio::join!(stdout_fut, stderr_fut);
                 let status = child.wait().await;
+                known_total = progress_state.lock().await.2;
                 (status, stderr_txt)
             };
 
