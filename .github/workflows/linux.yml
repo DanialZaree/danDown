@@ -3,6 +3,10 @@ name: publish-linux
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '*.md'
+      - '.github/workflows/**'
   workflow_dispatch:
 
 jobs:
