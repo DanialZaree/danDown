@@ -6,28 +6,25 @@
     <title>danDown – Modern Download Manager</title>
     <meta
       name="description"
-      content="danDown is a fast, resumable, cross-platform download manager built with Rust, Tauri, aria2c, yt-dlp, Next.js + shadcn/ui, and SQLite."
+      content="danDown is a modern, fast, and extensible download manager built with Rust, Tauri, Next.js + shadcn/ui, and SQLite."
     />
-    <link rel="icon" type="image/png" href="./logo.png" />
 
     <!-- Open Graph / Twitter -->
     <meta property="og:title" content="danDown – Modern Download Manager" />
     <meta
       property="og:description"
-      content="Fast, resumable, multi-engine downloads with a clean UI and Chrome extension. Built with Rust & Tauri."
+      content="Fast, resumable, chunked downloads with a sleek UI. Built with Rust & Tauri."
     />
     <meta
       property="og:image"
       content="https://danialzaree.github.io/downdan/store-assets/screenshot-1-1280x800.png"
     />
+    <link rel="icon" type="image/png" href="./logo.png" />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
 
     <!-- Tailwind via CDN (no build step) -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-      tailwind.config = { darkMode: 'class' };
-    </script>
 
     <!-- Inter font -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -56,17 +53,22 @@
           Cantarell,
           'Helvetica Neue',
           Arial,
-          sans-serif;
+          'Noto Sans',
+          'Apple Color Emoji',
+          'Segoe UI Emoji',
+          'Segoe UI Symbol';
       }
+      /* Subtle gradient background */
       .bg-grid {
         background-image: radial-gradient(currentColor 1px, transparent 1px);
-        background-size: 14px 14px;
-        opacity: 0.045;
+        background-size: 12px 12px;
+        opacity: 0.04;
         pointer-events: none;
       }
     </style>
 
     <script>
+      // Theme handling (system by default)
       const storedTheme = localStorage.getItem('theme');
       if (
         storedTheme === 'dark' ||
@@ -80,40 +82,25 @@
       }
     </script>
   </head>
-  <body class="bg-white text-gray-900 antialiased dark:bg-gray-950 dark:text-gray-100">
+  <body class="bg-white text-gray-900 dark:bg-gray-950 dark:text-gray-100">
     <!-- Top Nav -->
     <header
-      class="sticky top-0 z-30 border-b border-black/5 backdrop-blur-md supports-[backdrop-filter]:bg-white/75 dark:border-white/5 dark:supports-[backdrop-filter]:bg-gray-950/75"
+      class="sticky top-0 z-30 border-b border-black/5 backdrop-blur supports-[backdrop-filter]:bg-white/60 dark:border-white/5 dark:supports-[backdrop-filter]:bg-gray-900/60"
     >
       <div class="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-        <a href="#" class="flex items-center gap-2.5">
-          <img src="./logo.png" alt="danDown logo" class="h-8 w-8 rounded-lg" />
-          <span class="text-[15px] font-semibold tracking-tight">danDown</span>
+        <a href="#" class="flex items-center gap-3">
+          <img src="./logo.png" alt="danDown logo" class="h-8 w-8" />
+          <span class="font-semibold tracking-tight">danDown</span>
         </a>
         <nav class="hidden items-center gap-6 text-sm md:flex">
-          <a href="#features" class="text-gray-600 transition-colors hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100"
-            >Features</a
-          >
-          <a href="#architecture" class="text-gray-600 transition-colors hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100"
-            >Architecture</a
-          >
-          <a href="#download" class="text-gray-600 transition-colors hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100"
-            >Download</a
-          >
-          <a
-            href="https://chromewebstore.google.com/detail/dandown-download-manager/jhknfnjnndeaiccohmnkoffkgffbhoab"
-            target="_blank"
-            rel="noreferrer"
-            class="text-gray-600 transition-colors hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100"
-            >Extension</a
-          >
-          <a
-            href="https://github.com/DanialZaree/downdan"
-            class="text-gray-600 transition-colors hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100"
+          <a href="#features" class="opacity-80 hover:opacity-100">Features</a>
+          <a href="#architecture" class="opacity-80 hover:opacity-100">Architecture</a>
+          <a href="#download" class="opacity-80 hover:opacity-100">Download</a>
+          <a href="https://github.com/DanialZaree/downdan" class="opacity-80 hover:opacity-100"
             >GitHub</a
           >
         </nav>
-        <div class="flex items-center gap-2.5">
+        <div class="flex items-center gap-3">
           <a
             class="github-button"
             href="https://github.com/DanialZaree/downdan"
@@ -125,250 +112,176 @@
           >
           <button
             onclick="toggleTheme()"
-            aria-label="Toggle color theme"
-            title="Toggle theme"
-            class="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-black/10 text-gray-600 transition-colors hover:bg-black/5 hover:text-gray-900 dark:border-white/10 dark:text-gray-300 dark:hover:bg-white/5 dark:hover:text-white"
+            class="inline-flex items-center rounded-xl border border-black/10 px-3 py-1.5 text-sm hover:bg-black/5 dark:border-white/10 dark:hover:bg-white/5"
           >
-            <svg class="hidden h-4 w-4 dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="4" />
-              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-            </svg>
-            <svg class="block h-4 w-4 dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
-            </svg>
+            Toggle theme
           </button>
         </div>
       </div>
     </header>
 
     <!-- Hero -->
-    <section class="relative overflow-hidden">
+    <section class="relative">
       <div class="bg-grid absolute inset-0"></div>
-      <div class="mx-auto max-w-6xl px-4 pt-16 pb-12 md:pt-20">
-        <div class="grid items-center gap-12 md:grid-cols-2">
+      <div class="mx-auto max-w-6xl px-4 pt-16 pb-10">
+        <div class="grid items-center gap-10 md:grid-cols-2">
           <div>
             <div
-              class="mb-5 inline-flex items-center gap-2 rounded-full border border-black/10 bg-black/[0.02] px-3 py-1 text-xs dark:border-white/10 dark:bg-white/[0.03]"
+              class="mb-4 inline-flex items-center gap-2 rounded-full border border-black/10 px-3 py-1 text-xs dark:border-white/10"
             >
-              <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-              <span class="font-medium">v0.2.8</span>
-              <span class="opacity-40">·</span>
-              <span class="opacity-75">Desktop App &amp; Chrome Extension</span>
+              <span class="opacity-70">New</span>
+              <span class="font-medium">Modern download manager</span>
             </div>
-            <h1 class="text-4xl leading-[1.12] font-extrabold tracking-tight md:text-5xl">
-              danDown — fast, resumable downloads with a clean UI
+            <h1 class="text-4xl leading-tight font-extrabold tracking-tight md:text-5xl">
+              danDown 🦀 — fast, resumable downloads with a clean UI
             </h1>
-            <p class="mt-4 text-base leading-relaxed text-gray-600 md:text-lg dark:text-gray-400">
-              Built with <span class="font-medium text-gray-900 dark:text-gray-200">Rust</span> &amp;
-              <span class="font-medium text-gray-900 dark:text-gray-200">Tauri</span> alongside
-              <span class="font-medium text-gray-900 dark:text-gray-200">aria2c</span> and
-              <span class="font-medium text-gray-900 dark:text-gray-200">yt-dlp + FFmpeg</span>.
-              Handles real‑world network instability, browser capture, and media streams cleanly.
+            <p class="mt-4 text-lg opacity-80">
+              Built with <b>Rust</b> & <b>Tauri</b> for performance and safety, and
+              <b>Next.js + shadcn/ui</b> for a sleek frontend. Handles real‑world network
+              instability like a pro.
             </p>
-            <div class="mt-7 flex flex-wrap items-center gap-3" id="download">
+            <div class="mt-6 flex flex-wrap items-center gap-3" id="download">
               <a
                 href="https://github.com/DanialZaree/downdan/releases/latest"
-                class="inline-flex items-center gap-2 rounded-xl bg-gray-900 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition-opacity hover:opacity-90 dark:bg-white dark:text-gray-900"
+                class="inline-flex items-center gap-2 rounded-xl bg-gray-900 px-4 py-2.5 font-medium text-white hover:opacity-90 dark:bg-white dark:text-gray-900"
               >
-                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                  <polyline points="7 10 12 15 17 10" />
-                  <line x1="12" x2="12" y1="15" y2="3" />
-                </svg>
                 <span>Download</span>
               </a>
               <a
                 href="https://chromewebstore.google.com/detail/dandown-download-manager/jhknfnjnndeaiccohmnkoffkgffbhoab"
                 target="_blank"
                 rel="noreferrer"
-                class="inline-flex items-center gap-2 rounded-xl border border-black/10 px-4 py-2.5 text-sm font-medium transition-colors hover:bg-black/5 dark:border-white/10 dark:hover:bg-white/5"
+                class="inline-flex items-center gap-2 rounded-xl border border-black/10 px-4 py-2.5 font-medium hover:bg-black/5 dark:border-white/10 dark:hover:bg-white/5"
                 >Chrome Extension</a
               >
               <a
                 href="https://github.com/DanialZaree/downdan"
-                class="inline-flex items-center gap-2 rounded-xl border border-black/10 px-4 py-2.5 text-sm font-medium transition-colors hover:bg-black/5 dark:border-white/10 dark:hover:bg-white/5"
-                >GitHub</a
+                class="inline-flex items-center gap-2 rounded-xl border border-black/10 px-4 py-2.5 font-medium hover:bg-black/5 dark:border-white/10 dark:hover:bg-white/5"
+                >View on GitHub</a
+              >
+              <a
+                href="#features"
+                class="inline-flex items-center gap-2 rounded-xl border border-black/10 px-4 py-2.5 font-medium hover:bg-black/5 dark:border-white/10 dark:hover:bg-white/5"
+                >See features</a
               >
             </div>
-            <p class="mt-3.5 text-xs text-gray-500 dark:text-gray-400">
-              Windows • macOS • Linux &nbsp;·&nbsp; Open Source (MIT / Apache‑2.0)
-            </p>
+            <p class="mt-3 text-xs opacity-70">macOS • Windows • Linux</p>
           </div>
           <div class="relative">
             <div
-              class="absolute -inset-4 -z-10 rounded-3xl bg-gradient-to-tr from-indigo-500/15 via-blue-500/10 to-emerald-500/15 blur-2xl"
+              class="absolute -inset-4 -z-10 rounded-3xl bg-gradient-to-tr from-indigo-500/10 via-blue-500/10 to-emerald-500/10 blur-2xl"
             ></div>
             <img
               src="./store-assets/screenshot-1-1280x800.png"
-              alt="danDown desktop app and Chrome extension preview"
-              class="w-full rounded-2xl shadow-2xl ring-1 ring-black/10 dark:ring-white/10"
+              alt="danDown app screenshot"
+              class="rounded-2xl shadow-2xl"
             />
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Stack -->
-    <section class="mx-auto max-w-6xl px-4 py-8">
-      <div class="grid grid-cols-2 gap-3 text-center text-xs font-medium text-gray-600 sm:grid-cols-3 lg:grid-cols-6 dark:text-gray-400">
-        <div class="rounded-xl border border-black/10 px-4 py-3 dark:border-white/10">Rust + Tauri</div>
-        <div class="rounded-xl border border-black/10 px-4 py-3 dark:border-white/10">aria2c Engine</div>
-        <div class="rounded-xl border border-black/10 px-4 py-3 dark:border-white/10">yt-dlp + FFmpeg</div>
-        <div class="rounded-xl border border-black/10 px-4 py-3 dark:border-white/10">Chrome Extension</div>
-        <div class="rounded-xl border border-black/10 px-4 py-3 dark:border-white/10">Next.js + shadcn/ui</div>
+    <!-- Logos / Stack -->
+    <section class="mx-auto max-w-6xl px-4 py-10">
+      <div class="grid grid-cols-2 gap-4 text-center text-xs opacity-70 sm:grid-cols-4">
+        <div class="rounded-xl border border-black/10 px-4 py-3 dark:border-white/10">Rust</div>
+        <div class="rounded-xl border border-black/10 px-4 py-3 dark:border-white/10">Tauri</div>
+        <div class="rounded-xl border border-black/10 px-4 py-3 dark:border-white/10">
+          Next.js + shadcn/ui
+        </div>
         <div class="rounded-xl border border-black/10 px-4 py-3 dark:border-white/10">SQLite</div>
       </div>
     </section>
 
     <!-- Features -->
-    <section id="features" class="mx-auto max-w-6xl px-4 py-14">
+    <section id="features" class="mx-auto max-w-6xl px-4 py-12">
       <h2 class="text-2xl font-bold tracking-tight md:text-3xl">Features</h2>
-      <p class="mt-2 text-sm text-gray-600 md:text-base dark:text-gray-400">
-        Everything you need for reliable, high-speed downloads across web and desktop.
-      </p>
-      <div class="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        <div class="rounded-2xl border border-black/10 p-6 transition-colors hover:border-black/20 dark:border-white/10 dark:hover:border-white/20">
-          <div class="mb-3 inline-flex h-9 w-9 items-center justify-center rounded-xl border border-black/10 bg-black/[0.02] dark:border-white/10 dark:bg-white/[0.03]">
-            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />
-            </svg>
-          </div>
-          <h3 class="font-semibold">Multi-Engine &amp; Chunked</h3>
-          <p class="mt-2 text-sm leading-relaxed text-gray-600 dark:text-gray-400">
-            Parallel chunked Rust workers paired with bundled <code>aria2c</code> for HTTP/HTTPS,
-            FTP/SFTP, Magnet links, and <code>.torrent</code> files.
+      <p class="mt-2 opacity-80">Everything you need for reliable, blazing‑fast downloads.</p>
+      <div class="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div class="rounded-2xl border border-black/10 p-6 dark:border-white/10">
+          <h3 class="font-semibold">Parallel & Chunked</h3>
+          <p class="mt-2 text-sm opacity-80">
+            Splits files into chunks to maximize throughput and resume effectively.
           </p>
         </div>
-
-        <div class="rounded-2xl border border-black/10 p-6 transition-colors hover:border-black/20 dark:border-white/10 dark:hover:border-white/20">
-          <div class="mb-3 inline-flex h-9 w-9 items-center justify-center rounded-xl border border-black/10 bg-black/[0.02] dark:border-white/10 dark:bg-white/[0.03]">
-            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect width="20" height="14" x="2" y="5" rx="2" />
-              <polygon points="10 9 15 12 10 15 10 9" />
-            </svg>
-          </div>
-          <h3 class="font-semibold">YouTube &amp; Media Capture</h3>
-          <p class="mt-2 text-sm leading-relaxed text-gray-600 dark:text-gray-400">
-            Select video or audio quality with size estimates via <code>yt-dlp</code> and automatic
-            H.264/AAC MP4 merging with <code>FFmpeg</code>.
+        <div class="rounded-2xl border border-black/10 p-6 dark:border-white/10">
+          <h3 class="font-semibold">Crash‑safe Progress</h3>
+          <p class="mt-2 text-sm opacity-80">
+            Persists progress with SQLite to survive restarts and power loss.
           </p>
         </div>
-
-        <div class="rounded-2xl border border-black/10 p-6 transition-colors hover:border-black/20 dark:border-white/10 dark:hover:border-white/20">
-          <div class="mb-3 inline-flex h-9 w-9 items-center justify-center rounded-xl border border-black/10 bg-black/[0.02] dark:border-white/10 dark:bg-white/[0.03]">
-            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="10" />
-              <circle cx="12" cy="12" r="4" />
-              <line x1="21.17" x2="12" y1="8" y2="8" />
-              <line x1="3.95" x2="8.54" y1="6.06" y2="14" />
-              <line x1="10.88" x2="15.46" y1="21.94" y2="14" />
-            </svg>
-          </div>
-          <h3 class="font-semibold">Browser Extension</h3>
-          <p class="mt-2 text-sm leading-relaxed text-gray-600 dark:text-gray-400">
-            Official Chrome Web Store extension for automatic download capture, batch link grabbing,
-            and floating page media detection — 100% local.
+        <div class="rounded-2xl border border-black/10 p-6 dark:border-white/10">
+          <h3 class="font-semibold">Clean, Minimal UI</h3>
+          <p class="mt-2 text-sm opacity-80">
+            Built with Next.js + shadcn/ui for a crisp, distraction‑free experience.
           </p>
         </div>
-
-        <div class="rounded-2xl border border-black/10 p-6 transition-colors hover:border-black/20 dark:border-white/10 dark:hover:border-white/20">
-          <div class="mb-3 inline-flex h-9 w-9 items-center justify-center rounded-xl border border-black/10 bg-black/[0.02] dark:border-white/10 dark:bg-white/[0.03]">
-            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
-            </svg>
-          </div>
-          <h3 class="font-semibold">Smart Category Folders</h3>
-          <p class="mt-2 text-sm leading-relaxed text-gray-600 dark:text-gray-400">
-            Automatically sorts downloads into <code>video</code>, <code>img</code>,
-            <code>audio</code>, <code>archives</code>, <code>programs</code>, and
-            <code>documents</code> subfolders.
+        <div class="rounded-2xl border border-black/10 p-6 dark:border-white/10">
+          <h3 class="font-semibold">Smart Retries</h3>
+          <p class="mt-2 text-sm opacity-80">
+            Automatic backoff and per‑chunk retries for flaky networks.
           </p>
         </div>
-
-        <div class="rounded-2xl border border-black/10 p-6 transition-colors hover:border-black/20 dark:border-white/10 dark:hover:border-white/20">
-          <div class="mb-3 inline-flex h-9 w-9 items-center justify-center rounded-xl border border-black/10 bg-black/[0.02] dark:border-white/10 dark:bg-white/[0.03]">
-            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
-            </svg>
-          </div>
-          <h3 class="font-semibold">Live Telemetry &amp; Queues</h3>
-          <p class="mt-2 text-sm leading-relaxed text-gray-600 dark:text-gray-400">
-            Real-time Internet &amp; Disk I/O graph, native taskbar/Dock progress, scheduled queues,
-            proxy/auth support, and SQLite crash recovery.
-          </p>
+        <div class="rounded-2xl border border-black/10 p-6 dark:border-white/10">
+          <h3 class="font-semibold">Proxy & Auth</h3>
+          <p class="mt-2 text-sm opacity-80">Works with common auth schemes and proxy setups.</p>
         </div>
-
-        <div class="rounded-2xl border border-black/10 p-6 transition-colors hover:border-black/20 dark:border-white/10 dark:hover:border-white/20">
-          <div class="mb-3 inline-flex h-9 w-9 items-center justify-center rounded-xl border border-black/10 bg-black/[0.02] dark:border-white/10 dark:bg-white/[0.03]">
-            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect width="18" height="12" x="3" y="4" rx="2" />
-              <line x1="2" x2="22" y1="20" y2="20" />
-            </svg>
-          </div>
-          <h3 class="font-semibold">Cross-Platform &amp; Native</h3>
-          <p class="mt-2 text-sm leading-relaxed text-gray-600 dark:text-gray-400">
-            Native builds for Windows, macOS, and Linux with system tray background mode, speed
-            limits, and in-app release updates.
+        <div class="rounded-2xl border border-black/10 p-6 dark:border-white/10">
+          <h3 class="font-semibold">Cross‑platform</h3>
+          <p class="mt-2 text-sm opacity-80">
+            macOS, Windows, and Linux builds available in Releases.
           </p>
         </div>
       </div>
     </section>
 
-    <!-- Architecture -->
-    <section id="architecture" class="mx-auto max-w-6xl px-4 py-10">
+    <!-- Architecture (short) -->
+    <section id="architecture" class="mx-auto max-w-6xl px-4 py-12">
       <div class="rounded-3xl border border-black/10 p-8 dark:border-white/10">
         <h2 class="text-2xl font-bold tracking-tight md:text-3xl">Architecture</h2>
-        <p class="mt-3 text-sm text-gray-600 md:text-base dark:text-gray-400">
-          danDown pairs a native Rust core with a minimal web UI and local-only browser bridge:
-        </p>
-        <ul class="mt-4 list-disc space-y-2.5 pl-6 text-sm text-gray-700 md:text-[15px] dark:text-gray-300">
+        <p class="mt-3 opacity-80">danDown pairs a high‑performance backend with a modern web UI:</p>
+        <ul class="mt-4 list-disc space-y-2 pl-6 opacity-90">
           <li>
-            <b class="text-gray-900 dark:text-gray-100">Rust + Tokio + Tauri v2</b> orchestrates
-            chunked workers, bundled <code>aria2c</code>, <code>yt-dlp</code>, and
-            <code>FFmpeg</code> with native taskbar and tray integration.
+            <b>Rust + Tokio + Tauri</b> backend orchestrates workers, manages concurrency, and
+            ensures safety.
           </li>
-          <li>
-            <b class="text-gray-900 dark:text-gray-100">Local Loopback Bridge</b>
-            (<code>127.0.0.1:17890</code>) connects the browser extension directly to the desktop
-            app without sending any data to external servers.
-          </li>
-          <li>
-            <b class="text-gray-900 dark:text-gray-100">Next.js + shadcn/ui + SQLite</b> delivers a
-            clean interface with crash-safe checkpoints for reliable pause and resume.
-          </li>
+          <li><b>Next.js + shadcn/ui</b> frontend provides a reactive, minimal interface.</li>
+          <li><b>SQLite</b> stores download states and chunk checkpoints for robust resume.</li>
         </ul>
+        <p class="mt-4 text-sm opacity-70">
+          Curious? Read the source or open an issue — contributions welcome.
+        </p>
       </div>
     </section>
 
     <!-- Callout / CTA -->
-    <section class="mx-auto max-w-6xl px-4 pt-6 pb-16">
+    <section class="mx-auto max-w-6xl px-4 pb-16">
       <div
-        class="rounded-3xl border border-black/10 bg-gray-50 p-8 md:p-10 dark:border-white/10 dark:bg-white/[0.03]"
+        class="rounded-3xl border border-black/10 bg-gray-50 p-8 md:p-10 dark:border-white/10 dark:bg-white/5"
       >
         <div class="flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
           <div>
             <h3 class="text-xl font-semibold md:text-2xl">Ready to try danDown?</h3>
-            <p class="mt-1 text-sm text-gray-600 md:text-base dark:text-gray-400">
-              Grab the latest desktop release and install the Chrome extension. If you like it, star
-              the repo on GitHub.
+            <p class="mt-1 opacity-80">
+              Grab the latest release and give it a spin. If you like it, drop a ⭐ on GitHub!
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-3">
             <a
               href="https://github.com/DanialZaree/downdan/releases/latest"
-              class="inline-flex items-center gap-2 rounded-xl bg-gray-900 px-4 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90 dark:bg-white dark:text-gray-900"
+              class="inline-flex items-center gap-2 rounded-xl bg-gray-900 px-4 py-2.5 font-medium text-white hover:opacity-90 dark:bg-white dark:text-gray-900"
               >Download latest</a
             >
             <a
               href="https://chromewebstore.google.com/detail/dandown-download-manager/jhknfnjnndeaiccohmnkoffkgffbhoab"
               target="_blank"
               rel="noreferrer"
-              class="inline-flex items-center gap-2 rounded-xl border border-black/10 px-4 py-2.5 text-sm font-medium transition-colors hover:bg-black/5 dark:border-white/10 dark:hover:bg-white/5"
+              class="inline-flex items-center gap-2 rounded-xl border border-black/10 px-4 py-2.5 font-medium hover:bg-black/5 dark:border-white/10 dark:hover:bg-white/5"
               >Chrome Extension</a
             >
             <a
               href="https://github.com/DanialZaree/downdan"
-              class="inline-flex items-center gap-2 rounded-xl border border-black/10 px-4 py-2.5 text-sm font-medium transition-colors hover:bg-black/5 dark:border-white/10 dark:hover:bg-white/5"
+              class="inline-flex items-center gap-2 rounded-xl border border-black/10 px-4 py-2.5 font-medium hover:bg-black/5 dark:border-white/10 dark:hover:bg-white/5"
               >GitHub repo</a
             >
           </div>
@@ -380,28 +293,15 @@
       <div
         class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 py-8 text-sm md:flex-row"
       >
-        <p class="text-gray-500 dark:text-gray-400">© 2026 danDown. Built with Rust &amp; Tauri.</p>
-        <div class="flex flex-wrap items-center gap-5 text-gray-600 dark:text-gray-400">
-          <a
-            href="https://chromewebstore.google.com/detail/dandown-download-manager/jhknfnjnndeaiccohmnkoffkgffbhoab"
-            target="_blank"
-            rel="noreferrer"
-            class="transition-colors hover:text-gray-900 dark:hover:text-gray-100"
-            >Chrome Web Store</a
-          >
-          <a
-            href="https://github.com/DanialZaree/downdan/blob/main/PRIVACY.md"
-            class="transition-colors hover:text-gray-900 dark:hover:text-gray-100"
+        <p class="opacity-70">© 2026 danDown. Built with Rust & Tauri.</p>
+        <div class="flex items-center gap-4 opacity-80">
+          <a href="https://github.com/DanialZaree/downdan/blob/main/PRIVACY.md" class="hover:opacity-100"
             >Privacy</a
           >
-          <a
-            href="https://github.com/DanialZaree/downdan/issues"
-            class="transition-colors hover:text-gray-900 dark:hover:text-gray-100"
+          <a href="https://github.com/DanialZaree/downdan/issues" class="hover:opacity-100"
             >Report an issue</a
           >
-          <a
-            href="https://github.com/DanialZaree/downdan#readme"
-            class="transition-colors hover:text-gray-900 dark:hover:text-gray-100"
+          <a href="https://github.com/DanialZaree/downdan#readme" class="hover:opacity-100"
             >README</a
           >
         </div>
