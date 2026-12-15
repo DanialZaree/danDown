@@ -1,0 +1,228 @@
+name: danDown Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag override (defaults to v<version> from tauri.conf.json)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows-x64
+            os: windows-latest
+            args: ''
+            rust_target: ''
+            bundle_dir: src-tauri/target/release/bundle
+          - name: linux-x64
+            os: ubuntu-22.04
+            args: ''
+            rust_target: ''
+            bundle_dir: src-tauri/target/release/bundle
+          - name: macos-arm64
+            os: macos-latest
+            args: '--target aarch64-apple-darwin'
+            rust_target: aarch64-apple-darwin
+            bundle_dir: src-tauri/target/aarch64-apple-darwin/release/bundle
+          - name: macos-x64
+            os: macos-15-intel
+            args: '--target x86_64-apple-darwin'
+            rust_target: x86_64-apple-darwin
+            bundle_dir: src-tauri/target/x86_64-apple-darwin/release/bundle
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: latest
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: pnpm
+
+      - name: Validate release tag matches tauri.conf.json
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          if [ "v${VERSION}" != "${GITHUB_REF_NAME}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match tauri.conf.json version v${VERSION}"
+            exit 1
+          fi
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
+
+      - name: Install Linux system dependencies and aria2
+        if: matrix.os == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            rpm \
+            aria2
+
+      - name: Install Windows NSIS
+        if: matrix.os == 'windows-latest'
+        run: choco install nsis -y
+
+      - name: Install macOS aria2
+        if: startsWith(matrix.name, 'macos-')
+        run: brew install aria2
+
+      - name: Prepare sidecar binaries
+        shell: bash
+        run: |
+          if [ -n "${{ matrix.rust_target }}" ]; then
+            node scripts/prepare-sidecar.mjs --target "${{ matrix.rust_target }}"
+          else
+            node scripts/prepare-sidecar.mjs
+          fi
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build danDown
+        env:
+          SQLX_OFFLINE: 'true'
+          NO_STRIP: 'true'
+        run: pnpm tauri build ${{ matrix.args }}
+
+      - name: Collect final installer assets
+        shell: bash
+        run: |
+          mkdir -p release-assets
+          find "${{ matrix.bundle_dir }}" -maxdepth 2 -type f \
+            \( -name "*.exe" -o -name "*.msi" -o -name "*.dmg" -o -name "*.AppImage" -o -name "*.deb" -o -name "*.rpm" \) \
+            -exec cp -v {} release-assets/ \;
+          ls -lh release-assets
+
+      - name: Upload installer artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dandown-${{ matrix.name }}
+          path: release-assets/*
+          if-no-files-found: error
+
+  extensions:
+    name: Package Browser Extensions
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+
+      - name: Package Chrome/Edge and Firefox extensions
+        run: node scripts/package-extension.mjs
+
+      - name: Upload extension packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: dandown-extensions
+          path: dist/*.zip
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: [build, extensions]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve release tag
+        id: meta
+        shell: bash
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            TAG="${{ github.ref_name }}"
+          elif [ -n "${{ inputs.tag }}" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
+            TAG="v${VERSION}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Download all release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-dist
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        working-directory: release-dist
+        run: |
+          shopt -s nullglob
+          FILES=(*)
+          sha256sum "${FILES[@]}" | sort -k2 > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Import GPG key (optional)
+        if: vars.ENABLE_GPG_SIGNING == 'true'
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+        run: |
+          printf '%s' "$GPG_PRIVATE_KEY" | gpg --batch --import
+
+      - name: Sign SHA256SUMS.txt with GPG (optional)
+        if: vars.ENABLE_GPG_SIGNING == 'true'
+        working-directory: release-dist
+        env:
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          GPG_FINGERPRINT: ${{ secrets.GPG_FINGERPRINT }}
+        run: |
+          gpg --batch --yes \
+            --pinentry-mode loopback \
+            --passphrase "$GPG_PASSPHRASE" \
+            --local-user "$GPG_FINGERPRINT" \
+            --armor --detach-sign SHA256SUMS.txt
+
+      - name: Generate GitHub build provenance attestation
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: release-dist/*
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: danDown ${{ steps.meta.outputs.tag }}
+          generate_release_notes: true
+          draft: false
+          prerelease: false
+          files: release-dist/*
+          fail_on_unmatched_files: true

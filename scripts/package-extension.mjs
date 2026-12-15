@@ -4,30 +4,11 @@ import path from 'node:path';
 
 const root = process.cwd();
 const extDir = path.join(root, 'browser-extension');
-const manifest = JSON.parse(fs.readFileSync(path.join(extDir, 'manifest.json'), 'utf8'));
-
-if ((manifest.description || '').length > 132) {
-  throw new Error(
-    `Chrome Web Store description limit exceeded (${manifest.description.length}/132 chars)`,
-  );
-}
-
 const outDir = path.join(root, 'dist');
 fs.mkdirSync(outDir, { recursive: true });
 
-const zipName = `dandown-extension-chrome-v${manifest.version}.zip`;
-const zipPath = path.join(outDir, zipName);
-if (fs.existsSync(zipPath)) fs.unlinkSync(zipPath);
-
-const stagingDir = fs.mkdtempSync(path.join(outDir, 'ext-stage-'));
-try {
-  for (const entry of fs.readdirSync(extDir, { withFileTypes: true })) {
-    if (entry.name === 'manifest.firefox.json') continue;
-    fs.cpSync(path.join(extDir, entry.name), path.join(stagingDir, entry.name), {
-      recursive: true,
-    });
-  }
-
+function zipDirectory(sourceDir, zipPath) {
+  if (fs.existsSync(zipPath)) fs.unlinkSync(zipPath);
   if (process.platform === 'win32') {
     execFileSync(
       'powershell',
@@ -35,15 +16,56 @@ try {
         '-NoProfile',
         '-NonInteractive',
         '-Command',
-        `Compress-Archive -Path '${stagingDir}\\*' -DestinationPath '${zipPath}' -Force`,
+        `Compress-Archive -Path '${sourceDir}\\*' -DestinationPath '${zipPath}' -Force`,
       ],
       { stdio: 'inherit' },
     );
   } else {
-    execFileSync('zip', ['-r', '-q', zipPath, '.'], { cwd: stagingDir, stdio: 'inherit' });
+    execFileSync('zip', ['-r', '-q', zipPath, '.'], { cwd: sourceDir, stdio: 'inherit' });
   }
-} finally {
-  fs.rmSync(stagingDir, { recursive: true, force: true });
 }
 
-console.log(`Packaged Chrome Web Store zip: ${zipPath}`);
+function packageBrowser(target) {
+  const isFirefox = target === 'firefox';
+  const manifestFile = isFirefox ? 'manifest.firefox.json' : 'manifest.json';
+  const manifest = JSON.parse(fs.readFileSync(path.join(extDir, manifestFile), 'utf8'));
+
+  if (!isFirefox && (manifest.description || '').length > 132) {
+    throw new Error(
+      `Chrome Web Store description limit exceeded (${manifest.description.length}/132 chars)`,
+    );
+  }
+
+  const zipName = `dandown-extension-${target}-v${manifest.version}.zip`;
+  const zipPath = path.join(outDir, zipName);
+  const stagingDir = fs.mkdtempSync(path.join(outDir, `ext-${target}-stage-`));
+
+  try {
+    for (const entry of fs.readdirSync(extDir, { withFileTypes: true })) {
+      if (entry.name === 'manifest.firefox.json') continue;
+      if (isFirefox && entry.name === 'manifest.json') continue;
+      fs.cpSync(path.join(extDir, entry.name), path.join(stagingDir, entry.name), {
+        recursive: true,
+      });
+    }
+    if (isFirefox) {
+      fs.copyFileSync(
+        path.join(extDir, 'manifest.firefox.json'),
+        path.join(stagingDir, 'manifest.json'),
+      );
+    }
+    zipDirectory(stagingDir, zipPath);
+  } finally {
+    fs.rmSync(stagingDir, { recursive: true, force: true });
+  }
+
+  console.log(`Packaged ${target} extension zip: ${zipPath}`);
+}
+
+const onlyArg = process.argv[2];
+if (onlyArg === 'chrome' || onlyArg === 'firefox') {
+  packageBrowser(onlyArg);
+} else {
+  packageBrowser('chrome');
+  packageBrowser('firefox');
+}
