@@ -1,0 +1,48 @@
+name: Bug Report
+description: Report a bug or crash in danDown or its browser extension
+title: '[Bug]: '
+labels: ['bug']
+body:
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Desktop App (Windows)
+        - Desktop App (macOS)
+        - Desktop App (Linux)
+        - Browser Extension (Chrome / Edge / Brave)
+        - Browser Extension (Firefox)
+        - Video / YouTube Downloader (yt-dlp / FFmpeg)
+        - Updater / Installer
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: danDown Version
+      placeholder: 'e.g. v0.2.8 (extension v0.7.3)'
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Describe the bug
+      description: A clear and concise description of what went wrong.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Go to '...'
+        2. Click on '...'
+        3. See error
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Screenshots or error messages
+      description: Paste any error messages or drag-and-drop screenshots here.

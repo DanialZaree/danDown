@@ -3,7 +3,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { invoke } from '@tauri-apps/api/core';
 import { useEffect, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, type Resolver } from 'react-hook-form';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
@@ -56,7 +56,7 @@ export default function DownloadSettingSheet({
 }: DownloadSettingSheetProps) {
   const [isLoading, setIsLoading] = useState(false);
   const form = useForm<DownloadFormData>({
-    resolver: zodResolver(downloadFormSchema),
+    resolver: zodResolver(downloadFormSchema) as unknown as Resolver<DownloadFormData>,
     defaultValues: getDefaultFormValues(url),
     mode: 'onBlur',
   });

@@ -41,7 +41,7 @@ export const proxySchema = z.discriminatedUnion('type', [
       .max(255, 'Host too long')
       .regex(hostRegex, 'Invalid hostname or IP address'),
     port: z
-      .number({ invalid_type_error: 'Port must be a number' })
+      .number({ error: 'Port must be a number' })
       .int('Port must be an integer')
       .min(1, 'Port must be 1-65535')
       .max(65535, 'Port must be 1-65535'),

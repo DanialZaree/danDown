@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security Vulnerability
+    url: https://github.com/DanialZaree/downdan/security/advisories/new
+    about: Please report security vulnerabilities privately rather than opening a public issue.
+  - name: Chrome Web Store Extension
+    url: https://chromewebstore.google.com/detail/dandown-download-manager/jhknfnjnndeaiccohmnkoffkgffbhoab
+    about: Official danDown browser extension listing.
