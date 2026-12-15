@@ -39,7 +39,7 @@ tauri-plugin-http = { version = "2.5.1", features = ["stream"] }
 tokio = { version = "1.46.1", features = ["full"] }
 futures-util = "0.3.31"
 sqlx = { version = "0.8.5", features = [
-    "runtime-tokio-native-tls",
+    "runtime-tokio",
     "sqlite",
     "chrono",
 ] }
