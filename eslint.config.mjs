@@ -31,6 +31,7 @@ const eslintConfig = [
       '.next/',
       'out/',
       'dist/',
+      'next-env.d.ts',
       'src-tauri/',
       '*.log',
       '.env',
