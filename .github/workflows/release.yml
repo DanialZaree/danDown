@@ -17,30 +17,23 @@ permissions:
 jobs:
   build:
     name: Build (${{ matrix.name }})
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         include:
           - name: windows-x64
             os: windows-latest
-            args: ''
-            rust_target: ''
-            bundle_dir: src-tauri/target/release/bundle
+            rust_targets: ''
+            bundle_dirs: src-tauri/target/release/bundle
           - name: linux-x64
             os: ubuntu-22.04
-            args: ''
-            rust_target: ''
-            bundle_dir: src-tauri/target/release/bundle
-          - name: macos-arm64
-            os: macos-latest
-            args: '--target aarch64-apple-darwin'
-            rust_target: aarch64-apple-darwin
-            bundle_dir: src-tauri/target/aarch64-apple-darwin/release/bundle
-          - name: macos-x64
-            os: macos-15-intel
-            args: '--target x86_64-apple-darwin'
-            rust_target: x86_64-apple-darwin
-            bundle_dir: src-tauri/target/x86_64-apple-darwin/release/bundle
+            rust_targets: ''
+            bundle_dirs: src-tauri/target/release/bundle
+          - name: macos
+            os: macos-15
+            rust_targets: aarch64-apple-darwin,x86_64-apple-darwin
+            bundle_dirs: src-tauri/target/aarch64-apple-darwin/release/bundle src-tauri/target/x86_64-apple-darwin/release/bundle
 
     runs-on: ${{ matrix.os }}
 
@@ -73,7 +66,7 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.rust_target }}
+          targets: ${{ matrix.rust_targets }}
 
       - name: Install Linux system dependencies and aria2
         if: matrix.os == 'ubuntu-22.04'
@@ -91,15 +84,89 @@ jobs:
         if: matrix.os == 'windows-latest'
         run: choco install nsis -y
 
-      - name: Install macOS aria2
-        if: startsWith(matrix.name, 'macos-')
-        run: brew install aria2
+      - name: Cache standalone macOS aria2c binaries
+        if: matrix.name == 'macos'
+        id: aria2-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            src-tauri/binaries/aria2c-aarch64-apple-darwin
+            src-tauri/binaries/aria2c-x86_64-apple-darwin
+          key: macos-aria2-1.37.0-standalone-v1
+
+      - name: Build standalone macOS aria2c binaries
+        if: matrix.name == 'macos' && steps.aria2-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p src-tauri/binaries
+          TARBALL="/tmp/aria2-1.37.0.tar.xz"
+          curl -fsSL --retry 3 \
+            "https://github.com/aria2/aria2/releases/download/release-1.37.0/aria2-1.37.0.tar.xz" \
+            -o "${TARBALL}"
+          echo "60a420ad7085eb616cb6e2bdf0a7206d68ff3d37fb5a956dc44242eb2f79b66b  ${TARBALL}" | shasum -a 256 -c -
+
+          build_aria2() {
+            local TARGET="$1"
+            local ARCH="$2"
+            local MIN_VER="$3"
+            local OUT="${PWD}/src-tauri/binaries/aria2c-${TARGET}"
+            local WORKDIR
+            WORKDIR=$(mktemp -d)
+            tar -xf "${TARBALL}" -C "${WORKDIR}"
+            (
+              cd "${WORKDIR}/aria2-1.37.0"
+              export PKG_CONFIG=/usr/bin/false
+              export AR=ar
+              export RANLIB=ranlib
+              export CC="clang -arch ${ARCH}"
+              export CXX="clang++ -arch ${ARCH}"
+              export CFLAGS="-O2 -arch ${ARCH} -mmacosx-version-min=${MIN_VER}"
+              export CXXFLAGS="-O2 -arch ${ARCH} -mmacosx-version-min=${MIN_VER}"
+              export LDFLAGS="-arch ${ARCH} -mmacosx-version-min=${MIN_VER}"
+              export ac_cv_func_malloc_0_nonnull=yes
+              export ac_cv_func_realloc_0_nonnull=yes
+              ./configure \
+                --host="${TARGET}" \
+                --with-appletls \
+                --without-openssl \
+                --without-gnutls \
+                --without-libcares \
+                --without-libssh2 \
+                --without-sqlite3 \
+                --without-libxml2 \
+                --without-libexpat \
+                --without-libgmp \
+                --without-libnettle \
+                --without-libgcrypt \
+                --without-libuv \
+                --disable-nls \
+                --disable-metalink
+              make -j"$(sysctl -n hw.ncpu)"
+              strip -x src/aria2c
+              cp src/aria2c "${OUT}"
+              chmod +x "${OUT}"
+            )
+            rm -rf "${WORKDIR}"
+            file "${OUT}"
+            otool -L "${OUT}"
+            if otool -L "${OUT}" | grep -E '/opt/homebrew|/usr/local'; then
+              echo "Unexpected non-system dylib dependency in ${OUT}"
+              exit 1
+            fi
+          }
+
+          build_aria2 aarch64-apple-darwin arm64 11.0
+          build_aria2 x86_64-apple-darwin x86_64 10.13
+          ./src-tauri/binaries/aria2c-aarch64-apple-darwin --version
+          rm -f "${TARBALL}"
 
       - name: Prepare sidecar binaries
         shell: bash
         run: |
-          if [ -n "${{ matrix.rust_target }}" ]; then
-            node scripts/prepare-sidecar.mjs --target "${{ matrix.rust_target }}"
+          if [ "${{ matrix.name }}" = "macos" ]; then
+            node scripts/prepare-sidecar.mjs --target aarch64-apple-darwin
+            node scripts/prepare-sidecar.mjs --target x86_64-apple-darwin
           else
             node scripts/prepare-sidecar.mjs
           fi
@@ -108,18 +175,27 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build danDown
+        shell: bash
         env:
           SQLX_OFFLINE: 'true'
           NO_STRIP: 'true'
-        run: pnpm tauri build ${{ matrix.args }}
+        run: |
+          if [ "${{ matrix.name }}" = "macos" ]; then
+            pnpm tauri build --target aarch64-apple-darwin
+            pnpm tauri build --target x86_64-apple-darwin
+          else
+            pnpm tauri build
+          fi
 
       - name: Collect final installer assets
         shell: bash
         run: |
           mkdir -p release-assets
-          find "${{ matrix.bundle_dir }}" -maxdepth 2 -type f \
-            \( -name "*.exe" -o -name "*.msi" -o -name "*.dmg" -o -name "*.AppImage" -o -name "*.deb" -o -name "*.rpm" \) \
-            -exec cp -v {} release-assets/ \;
+          for dir in ${{ matrix.bundle_dirs }}; do
+            find "${dir}" -maxdepth 2 -type f \
+              \( -name "*.exe" -o -name "*.msi" -o -name "*.dmg" -o -name "*.AppImage" -o -name "*.deb" -o -name "*.rpm" \) \
+              -exec cp -v {} release-assets/ \;
+          done
           ls -lh release-assets
 
       - name: Upload installer artifacts
