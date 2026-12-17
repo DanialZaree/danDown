@@ -52,12 +52,27 @@ function renderDownloads() {
   }
 
   if (!bridgeOnline && cachedDownloads.length === 0) {
-    container.innerHTML =
-      '<div class="empty-state">' +
-      '<div>danDown desktop app is not running.</div>' +
-      '<div style="margin-top:10px;display:flex;gap:8px;justify-content:center;">' +
-      '<a href="https://github.com/DanialZaree/downdan/releases/latest" target="_blank" rel="noreferrer" class="btn-primary-sm" style="text-decoration:none;display:inline-flex;align-items:center;">Download danDown App</a>' +
-      '</div></div>';
+    const empty = document.createElement('div');
+    empty.className = 'empty-state';
+    const msg = document.createElement('div');
+    msg.textContent = 'danDown desktop app is not running.';
+    const btnWrap = document.createElement('div');
+    btnWrap.style.marginTop = '10px';
+    btnWrap.style.display = 'flex';
+    btnWrap.style.gap = '8px';
+    btnWrap.style.justifyContent = 'center';
+    const link = document.createElement('a');
+    link.href = 'https://github.com/DanialZaree/downdan/releases/latest';
+    link.target = '_blank';
+    link.rel = 'noreferrer';
+    link.className = 'btn-primary-sm';
+    link.style.textDecoration = 'none';
+    link.style.display = 'inline-flex';
+    link.style.alignItems = 'center';
+    link.textContent = 'Download danDown App';
+    btnWrap.appendChild(link);
+    empty.append(msg, btnWrap);
+    container.replaceChildren(empty);
     return;
   }
 
@@ -81,7 +96,10 @@ function renderDownloads() {
   });
 
   if (visible.length === 0) {
-    container.innerHTML = '<div class="empty-state">No downloads match this filter.</div>';
+    const empty = document.createElement('div');
+    empty.className = 'empty-state';
+    empty.textContent = 'No downloads match this filter.';
+    container.replaceChildren(empty);
     return;
   }
 
@@ -191,8 +209,11 @@ function renderThisPage() {
 
   const mediaContainer = $('media-list');
   if (cachedMedia.length === 0) {
-    mediaContainer.innerHTML =
-      '<div class="empty-state">No media streams detected on this tab yet. Play the video or use Grab All Links.</div>';
+    const empty = document.createElement('div');
+    empty.className = 'empty-state';
+    empty.textContent =
+      'No media streams detected on this tab yet. Play the video or use Grab All Links.';
+    mediaContainer.replaceChildren(empty);
     return;
   }
 

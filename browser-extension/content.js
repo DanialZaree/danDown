@@ -328,6 +328,40 @@
     selectionItems = [];
   }
 
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+
+  function createSvg(attrs, shapes) {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    for (const [k, v] of Object.entries(attrs)) {
+      svg.setAttribute(k, v);
+    }
+    for (const [tag, shapeAttrs] of shapes) {
+      const el = document.createElementNS(SVG_NS, tag);
+      for (const [k, v] of Object.entries(shapeAttrs)) {
+        el.setAttribute(k, v);
+      }
+      svg.appendChild(el);
+    }
+    return svg;
+  }
+
+  function buildDanDownLogoSvg(size) {
+    return createSvg(
+      { width: String(size), height: String(size), viewBox: '0 0 200 200', fill: 'none' },
+      [
+        [
+          'path',
+          {
+            d: 'M0 99.329L100 200L200 99.329L101.333 99.329L200 0L0 0L98.667 99.329L0 99.329Z',
+            'fill-rule': 'evenodd',
+            'clip-rule': 'evenodd',
+            fill: 'currentColor',
+          },
+        ],
+      ],
+    );
+  }
+
   function showSelectionPill(items, x, y) {
     const visibleItems = items.filter((it) => !isItemIgnored(it));
     if (!selectionPillEnabled || visibleItems.length === 0) {
@@ -362,87 +396,115 @@
     const isSingle = items.length === 1;
     const labelCount = actionableItems.length;
 
-    selectionShadowRoot.innerHTML = `
-      <style>
-        .pill {
-          display: inline-flex;
-          align-items: center;
-          height: 32px;
-          padding: 0 4px;
-          gap: 2px;
-          background: #141416;
-          border: 1px solid rgba(255, 255, 255, 0.14);
-          border-radius: 9px;
-          box-shadow: 0 10px 28px rgba(0, 0, 0, 0.58);
-          font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-          color: #f2f2f3;
-          animation: dd-pop 120ms ease-out;
-          user-select: none;
-        }
-        @keyframes dd-pop {
-          from { opacity: 0; transform: translateY(4px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-        .act {
-          all: unset;
-          display: inline-flex;
-          align-items: center;
-          gap: 6px;
-          height: 24px;
-          padding: 0 9px;
-          border-radius: 6px;
-          font-size: 12px;
-          font-weight: 500;
-          color: #f2f2f3;
-          cursor: pointer;
-          white-space: nowrap;
-        }
-        .act:hover {
-          background: rgba(255, 255, 255, 0.09);
-        }
-        .act.muted {
-          color: #a1a1aa;
-        }
-        .act.muted:hover {
-          color: #f2f2f3;
-        }
-        .act.done {
-          color: #4ade80;
-        }
-        .div {
-          width: 1px;
-          height: 15px;
-          background: rgba(255, 255, 255, 0.1);
-          margin: 0 1px;
-        }
-        svg {
-          flex-shrink: 0;
-        }
-      </style>
-      <div class="pill" id="dd-sel-pill">
-        <button class="act" id="dd-sel-main" type="button">
-          <svg width="12" height="12" viewBox="0 0 200 200" fill="none"><path d="M0 99.329L100 200L200 99.329L101.333 99.329L200 0L0 0L98.667 99.329L0 99.329Z" fill-rule="evenodd" clip-rule="evenodd" fill="currentColor"/></svg>
-          <span>${isSingle ? 'Download with danDown' : `Download ${labelCount} link${labelCount === 1 ? '' : 's'}`}</span>
-        </button>
-        ${
-          isSingle
-            ? ''
-            : `<span class="div"></span>
-               <button class="act muted" id="dd-sel-quick" type="button" title="Send directly to danDown without popup">
-                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-                 <span>Queue now</span>
-               </button>`
-        }
-      </div>
+    const styleEl = document.createElement('style');
+    styleEl.textContent = `
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        height: 32px;
+        padding: 0 4px;
+        gap: 2px;
+        background: #141416;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 9px;
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.58);
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        color: #f2f2f3;
+        animation: dd-pop 120ms ease-out;
+        user-select: none;
+      }
+      @keyframes dd-pop {
+        from { opacity: 0; transform: translateY(4px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      .act {
+        all: unset;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 24px;
+        padding: 0 9px;
+        border-radius: 6px;
+        font-size: 12px;
+        font-weight: 500;
+        color: #f2f2f3;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .act:hover {
+        background: rgba(255, 255, 255, 0.09);
+      }
+      .act.muted {
+        color: #a1a1aa;
+      }
+      .act.muted:hover {
+        color: #f2f2f3;
+      }
+      .act.done {
+        color: #4ade80;
+      }
+      .div {
+        width: 1px;
+        height: 15px;
+        background: rgba(255, 255, 255, 0.1);
+        margin: 0 1px;
+      }
+      svg {
+        flex-shrink: 0;
+      }
     `;
 
-    const pillEl = selectionShadowRoot.getElementById('dd-sel-pill');
+    const pillEl = document.createElement('div');
+    pillEl.className = 'pill';
+    pillEl.id = 'dd-sel-pill';
+
+    const mainBtn = document.createElement('button');
+    mainBtn.className = 'act';
+    mainBtn.id = 'dd-sel-main';
+    mainBtn.type = 'button';
+    const mainLabel = document.createElement('span');
+    mainLabel.textContent = isSingle
+      ? 'Download with danDown'
+      : `Download ${labelCount} link${labelCount === 1 ? '' : 's'}`;
+    mainBtn.append(buildDanDownLogoSvg(12), mainLabel);
+    pillEl.appendChild(mainBtn);
+
+    let quickBtn = null;
+    if (!isSingle) {
+      const divider = document.createElement('span');
+      divider.className = 'div';
+      quickBtn = document.createElement('button');
+      quickBtn.className = 'act muted';
+      quickBtn.id = 'dd-sel-quick';
+      quickBtn.type = 'button';
+      quickBtn.title = 'Send directly to danDown without popup';
+      const boltSvg = createSvg(
+        {
+          width: '12',
+          height: '12',
+          viewBox: '0 0 24 24',
+          fill: 'none',
+          stroke: 'currentColor',
+          'stroke-width': '2.1',
+          'stroke-linecap': 'round',
+          'stroke-linejoin': 'round',
+        },
+        [['polygon', { points: '13 2 3 14 12 14 11 22 21 10 12 10 13 2' }]],
+      );
+      const quickLabel = document.createElement('span');
+      quickLabel.textContent = 'Queue now';
+      quickBtn.append(boltSvg, quickLabel);
+      pillEl.append(divider, quickBtn);
+    }
+
+    selectionShadowRoot.replaceChildren(styleEl, pillEl);
+
     pillEl.addEventListener('mousedown', (e) => {
       e.preventDefault();
       e.stopPropagation();
     });
 
-    selectionShadowRoot.getElementById('dd-sel-main').addEventListener('click', (e) => {
+    mainBtn.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
       const snapshot = [...selectionItems];
@@ -469,7 +531,6 @@
       }
     });
 
-    const quickBtn = selectionShadowRoot.getElementById('dd-sel-quick');
     if (quickBtn) {
       quickBtn.addEventListener('click', (e) => {
         e.preventDefault();
@@ -484,7 +545,23 @@
           },
           (resp) => {
             if (resp?.ok) {
-              pillEl.innerHTML = `<span class="act done"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Queued ${resp.added} in danDown</span>`;
+              const doneSpan = document.createElement('span');
+              doneSpan.className = 'act done';
+              const checkSvg = createSvg(
+                {
+                  width: '13',
+                  height: '13',
+                  viewBox: '0 0 24 24',
+                  fill: 'none',
+                  stroke: 'currentColor',
+                  'stroke-width': '2.4',
+                  'stroke-linecap': 'round',
+                  'stroke-linejoin': 'round',
+                },
+                [['polyline', { points: '20 6 9 17 4 12' }]],
+              );
+              doneSpan.append(checkSvg, document.createTextNode(`Queued ${resp.added} in danDown`));
+              pillEl.replaceChildren(doneSpan);
               pillFadeTimer = setTimeout(hideSelectionPill, 1300);
             } else {
               hideSelectionPill();
@@ -627,117 +704,151 @@
     ensureHost();
     const primary = currentItems[0];
 
-    shadowRoot.innerHTML = `
-      <style>
-        .wrap {
-          font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-          color: #fafafa;
-        }
-        .pill {
-          display: inline-flex;
-          align-items: center;
-          gap: 8px;
-          background: #141414;
-          border: 1px solid #2a2a2a;
-          border-radius: 999px;
-          padding: 6px 10px 6px 10px;
-          box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
-          font-size: 12px;
-          font-weight: 600;
-        }
-        .main-btn {
-          all: unset;
-          display: inline-flex;
-          align-items: center;
-          gap: 7px;
-          cursor: pointer;
-          color: #fafafa;
-        }
-        .icon {
-          width: 20px;
-          height: 20px;
-          border-radius: 999px;
-          background: #fafafa;
-          display: grid;
-          place-items: center;
-          font-size: 12px;
-          font-weight: 800;
-          color: #171717;
-        }
-        .count {
-          background: #262626;
-          border: 1px solid #323232;
-          color: #fafafa;
-          font-size: 10px;
-          padding: 1px 6px;
-          border-radius: 999px;
-        }
-        .close-btn {
-          all: unset;
-          cursor: pointer;
-          color: #a1a1aa;
-          font-size: 14px;
-          line-height: 1;
-          padding: 0 3px;
-        }
-        .close-btn:hover { color: #fafafa; }
-        .menu {
-          margin-top: 6px;
-          width: 290px;
-          max-height: 220px;
-          overflow-y: auto;
-          background: #141414;
-          border: 1px solid #2a2a2a;
-          border-radius: 10px;
-          padding: 6px;
-          box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
-          display: flex;
-          flex-direction: column;
-          gap: 5px;
-        }
-        .item {
-          all: unset;
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          padding: 6px 8px;
-          border-radius: 7px;
-          cursor: pointer;
-          background: #1d1d1d;
-          border: 1px solid #2a2a2a;
-          font-size: 12px;
-        }
-        .item:hover { background: #262626; }
-        .tag {
-          font-size: 10px;
-          font-weight: 700;
-          padding: 1px 5px;
-          border-radius: 4px;
-          background: #fafafa;
-          color: #171717;
-          flex-shrink: 0;
-        }
-        .name {
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-          flex: 1;
-        }
-      </style>
-      <div class="wrap">
-        <div class="pill">
-          <button class="main-btn" id="dd-primary">
-            <span class="icon"><svg width="11" height="11" viewBox="0 0 200 200" fill="none"><path d="M0 99.329L100 200L200 99.329L101.333 99.329L200 0L0 0L98.667 99.329L0 99.329Z" fill-rule="evenodd" clip-rule="evenodd" fill="currentColor"/></svg></span>
-            <span>Download with danDown</span>
-            ${currentItems.length > 1 ? `<span class="count">${currentItems.length}</span>` : ''}
-          </button>
-          <button class="close-btn" id="dd-close" title="Dismiss">×</button>
-        </div>
-        ${expanded && currentItems.length > 1 ? `<div class="menu" id="dd-menu"></div>` : ''}
-      </div>
+    const styleEl = document.createElement('style');
+    styleEl.textContent = `
+      .wrap {
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        color: #fafafa;
+      }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        background: #141414;
+        border: 1px solid #2a2a2a;
+        border-radius: 999px;
+        padding: 6px 10px 6px 10px;
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .main-btn {
+        all: unset;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        cursor: pointer;
+        color: #fafafa;
+      }
+      .icon {
+        width: 20px;
+        height: 20px;
+        border-radius: 999px;
+        background: #fafafa;
+        display: grid;
+        place-items: center;
+        font-size: 12px;
+        font-weight: 800;
+        color: #171717;
+      }
+      .count {
+        background: #262626;
+        border: 1px solid #323232;
+        color: #fafafa;
+        font-size: 10px;
+        padding: 1px 6px;
+        border-radius: 999px;
+      }
+      .close-btn {
+        all: unset;
+        cursor: pointer;
+        color: #a1a1aa;
+        font-size: 14px;
+        line-height: 1;
+        padding: 0 3px;
+      }
+      .close-btn:hover { color: #fafafa; }
+      .menu {
+        margin-top: 6px;
+        width: 290px;
+        max-height: 220px;
+        overflow-y: auto;
+        background: #141414;
+        border: 1px solid #2a2a2a;
+        border-radius: 10px;
+        padding: 6px;
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+      .item {
+        all: unset;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 8px;
+        border-radius: 7px;
+        cursor: pointer;
+        background: #1d1d1d;
+        border: 1px solid #2a2a2a;
+        font-size: 12px;
+      }
+      .item:hover { background: #262626; }
+      .tag {
+        font-size: 10px;
+        font-weight: 700;
+        padding: 1px 5px;
+        border-radius: 4px;
+        background: #fafafa;
+        color: #171717;
+        flex-shrink: 0;
+      }
+      .name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        flex: 1;
+      }
     `;
 
-    shadowRoot.getElementById('dd-primary').addEventListener('click', () => {
+    const wrapEl = document.createElement('div');
+    wrapEl.className = 'wrap';
+
+    const pillEl = document.createElement('div');
+    pillEl.className = 'pill';
+
+    const primaryBtn = document.createElement('button');
+    primaryBtn.className = 'main-btn';
+    primaryBtn.id = 'dd-primary';
+    primaryBtn.type = 'button';
+
+    const iconSpan = document.createElement('span');
+    iconSpan.className = 'icon';
+    iconSpan.appendChild(buildDanDownLogoSvg(11));
+
+    const labelSpan = document.createElement('span');
+    labelSpan.textContent = 'Download with danDown';
+
+    primaryBtn.append(iconSpan, labelSpan);
+    if (currentItems.length > 1) {
+      const countSpan = document.createElement('span');
+      countSpan.className = 'count';
+      countSpan.textContent = String(currentItems.length);
+      primaryBtn.appendChild(countSpan);
+    }
+
+    const closeBtn = document.createElement('button');
+    closeBtn.className = 'close-btn';
+    closeBtn.id = 'dd-close';
+    closeBtn.type = 'button';
+    closeBtn.title = 'Dismiss';
+    closeBtn.textContent = '×';
+
+    pillEl.append(primaryBtn, closeBtn);
+    wrapEl.appendChild(pillEl);
+
+    let menu = null;
+    if (expanded && currentItems.length > 1) {
+      menu = document.createElement('div');
+      menu.className = 'menu';
+      menu.id = 'dd-menu';
+      wrapEl.appendChild(menu);
+    }
+
+    shadowRoot.replaceChildren(styleEl, wrapEl);
+
+    primaryBtn.addEventListener('click', () => {
       if (currentItems.length === 1) {
         chrome.runtime.sendMessage({
           type: 'OPEN_CAPTURE_POPUP',
@@ -752,12 +863,11 @@
       }
     });
 
-    shadowRoot.getElementById('dd-close').addEventListener('click', () => {
+    closeBtn.addEventListener('click', () => {
       dismissed = true;
       render();
     });
 
-    const menu = shadowRoot.getElementById('dd-menu');
     if (menu) {
       for (const item of currentItems) {
         const btn = document.createElement('button');

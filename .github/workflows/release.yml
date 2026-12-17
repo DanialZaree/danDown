@@ -240,6 +240,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Resolve release tag
         id: meta
@@ -254,6 +256,26 @@ jobs:
             TAG="v${VERSION}"
           fi
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Generate commit release notes
+        shell: bash
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          PREV_TAG=$(git tag --list 'v*' --sort=-v:refname | grep -Fxv "${TAG}" | head -n 1 || true)
+          {
+            if [ -n "${PREV_TAG}" ]; then
+              COMMITS=$(git log "${PREV_TAG}..HEAD" --no-merges --pretty=format:"- %s" | grep -Ev '^- chore: release v' || true)
+              if [ -n "${COMMITS}" ]; then
+                echo "### Changes"
+                echo "${COMMITS}"
+                echo ""
+              fi
+              echo "**Full Changelog**: https://github.com/${{ github.repository }}/compare/${PREV_TAG}...${TAG}"
+            else
+              echo "Initial release ${TAG}."
+            fi
+          } > release-notes.md
+          cat release-notes.md
 
       - name: Download all release artifacts
         uses: actions/download-artifact@v4
@@ -299,8 +321,26 @@ jobs:
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
           name: danDown ${{ steps.meta.outputs.tag }}
-          generate_release_notes: true
+          body_path: release-notes.md
+          generate_release_notes: false
           draft: false
           prerelease: false
           files: release-dist/*
           fail_on_unmatched_files: true
+
+      - name: Trigger dandownSite release sync (instant)
+        env:
+          SITE_DISPATCH_TOKEN: ${{ secrets.SITE_DISPATCH_TOKEN }}
+        shell: bash
+        run: |
+          if [ -z "${SITE_DISPATCH_TOKEN}" ]; then
+            echo "SITE_DISPATCH_TOKEN secret not set; dandownSite will sync on its scheduled workflow instead."
+            exit 0
+          fi
+          curl -fsSL -X POST \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${SITE_DISPATCH_TOKEN}" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/DanialZaree/dandownSite/dispatches" \
+            -d "{\"event_type\":\"dandown-release\",\"client_payload\":{\"tag\":\"${{ steps.meta.outputs.tag }}\"}}"
+          echo "Dispatched dandown-release event for ${{ steps.meta.outputs.tag }} to DanialZaree/dandownSite."

@@ -42,15 +42,74 @@ const DOWNLOADABLE_EXTS = new Set([
   'torrent',
 ]);
 
-const ICONS = {
-  Archive: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M10 12v-1"/><path d="M10 18v-2"/><path d="M10 7V6"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M15.5 22H18a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v16a2 2 0 0 0 .274 1.01"/><circle cx="10" cy="20" r="2"/></svg>`,
-  Video: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m10 11 5 3-5 3v-6Z"/></svg>`,
-  Audio: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 22h.5a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v3"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M2 19a2 2 0 1 1 4 0v1a2 2 0 1 1-4 0v-4a6 6 0 0 1 12 0v4a2 2 0 1 1-4 0v-1a2 2 0 1 1 4 0"/></svg>`,
-  Images: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><circle cx="10" cy="12" r="2"/><path d="m20 17-1.296-1.296a2.41 2.41 0 0 0-3.408 0L9 22"/></svg>`,
-  Documents: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>`,
-  Programs: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m10 13-2 2 2 2"/><path d="m14 17 2-2-2-2"/></svg>`,
-  Other: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>`,
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+const ICON_SHAPES = {
+  Archive: [
+    ['path', { d: 'M10 12v-1' }],
+    ['path', { d: 'M10 18v-2' }],
+    ['path', { d: 'M10 7V6' }],
+    ['path', { d: 'M14 2v4a2 2 0 0 0 2 2h4' }],
+    ['path', { d: 'M15.5 22H18a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v16a2 2 0 0 0 .274 1.01' }],
+    ['circle', { cx: '10', cy: '20', r: '2' }],
+  ],
+  Video: [
+    ['path', { d: 'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z' }],
+    ['path', { d: 'M14 2v4a2 2 0 0 0 2 2h4' }],
+    ['path', { d: 'm10 11 5 3-5 3v-6Z' }],
+  ],
+  Audio: [
+    ['path', { d: 'M17.5 22h.5a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v3' }],
+    ['path', { d: 'M14 2v4a2 2 0 0 0 2 2h4' }],
+    [
+      'path',
+      {
+        d: 'M2 19a2 2 0 1 1 4 0v1a2 2 0 1 1-4 0v-4a6 6 0 0 1 12 0v4a2 2 0 1 1-4 0v-1a2 2 0 1 1 4 0',
+      },
+    ],
+  ],
+  Images: [
+    ['path', { d: 'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z' }],
+    ['path', { d: 'M14 2v4a2 2 0 0 0 2 2h4' }],
+    ['circle', { cx: '10', cy: '12', r: '2' }],
+    ['path', { d: 'm20 17-1.296-1.296a2.41 2.41 0 0 0-3.408 0L9 22' }],
+  ],
+  Documents: [
+    ['path', { d: 'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z' }],
+    ['path', { d: 'M14 2v4a2 2 0 0 0 2 2h4' }],
+    ['path', { d: 'M10 9H8' }],
+    ['path', { d: 'M16 13H8' }],
+    ['path', { d: 'M16 17H8' }],
+  ],
+  Programs: [
+    ['path', { d: 'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z' }],
+    ['path', { d: 'M14 2v4a2 2 0 0 0 2 2h4' }],
+    ['path', { d: 'm10 13-2 2 2 2' }],
+    ['path', { d: 'm14 17 2-2-2-2' }],
+  ],
+  Other: [
+    ['path', { d: 'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z' }],
+    ['path', { d: 'M14 2v4a2 2 0 0 0 2 2h4' }],
+  ],
 };
+
+function buildCategoryIconSvg(category) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  const shapes = ICON_SHAPES[category] || ICON_SHAPES.Other;
+  for (const [tag, attrs] of shapes) {
+    const el = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      el.setAttribute(k, v);
+    }
+    svg.appendChild(el);
+  }
+  return svg;
+}
 
 const params = new URLSearchParams(window.location.search);
 const batchId = params.get('id');
@@ -201,7 +260,7 @@ function getVisibleItems() {
 }
 
 function renderFilterTabs() {
-  filterTabsEl.innerHTML = '';
+  filterTabsEl.replaceChildren();
 
   const extCounts = new Map();
   items.forEach((it) => {
@@ -217,7 +276,12 @@ function renderFilterTabs() {
     btn.className = isActive ? 'seg-tab active' : 'seg-tab';
     btn.setAttribute('role', 'tab');
     btn.setAttribute('aria-selected', String(isActive));
-    btn.innerHTML = `<span>${label}</span><span class="tab-cnt num">${count}</span>`;
+    const labelSpan = document.createElement('span');
+    labelSpan.textContent = label;
+    const countSpan = document.createElement('span');
+    countSpan.className = 'tab-cnt num';
+    countSpan.textContent = String(count);
+    btn.append(labelSpan, countSpan);
     btn.addEventListener('click', () => {
       activeExtFilter = extKey;
       lastClickedIdx = -1;
@@ -267,7 +331,7 @@ function updateCounts(visible) {
 
 function renderList() {
   const visible = getVisibleItems();
-  linksBodyEl.innerHTML = '';
+  linksBodyEl.replaceChildren();
 
   if (visible.length === 0) {
     const empty = document.createElement('div');
@@ -291,7 +355,7 @@ function renderList() {
 
     const iconWrap = document.createElement('span');
     iconWrap.className = 'row-icon';
-    iconWrap.innerHTML = ICONS[item.category] || ICONS.Other;
+    iconWrap.appendChild(buildCategoryIconSvg(item.category));
 
     const name = document.createElement('span');
     name.className = 'row-name';

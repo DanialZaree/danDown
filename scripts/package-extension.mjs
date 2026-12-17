@@ -10,16 +10,25 @@ fs.mkdirSync(outDir, { recursive: true });
 function zipDirectory(sourceDir, zipPath) {
   if (fs.existsSync(zipPath)) fs.unlinkSync(zipPath);
   if (process.platform === 'win32') {
-    execFileSync(
-      'powershell',
-      [
-        '-NoProfile',
-        '-NonInteractive',
-        '-Command',
-        `Compress-Archive -Path '${sourceDir}\\*' -DestinationPath '${zipPath}' -Force`,
-      ],
-      { stdio: 'inherit' },
-    );
+    const srcEsc = sourceDir.replace(/'/g, "''");
+    const dstEsc = zipPath.replace(/'/g, "''");
+    const psScript = [
+      'Add-Type -AssemblyName System.IO.Compression',
+      'Add-Type -AssemblyName System.IO.Compression.FileSystem',
+      `$src = (Resolve-Path '${srcEsc}').Path`,
+      `$zip = [System.IO.Compression.ZipFile]::Open('${dstEsc}', [System.IO.Compression.ZipArchiveMode]::Create)`,
+      'try {',
+      '  Get-ChildItem -Path $src -Recurse -File | ForEach-Object {',
+      '    $rel = $_.FullName.Substring($src.Length).TrimStart("\\", "/").Replace("\\", "/")',
+      '    [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $_.FullName, $rel, [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null',
+      '  }',
+      '} finally {',
+      '  $zip.Dispose()',
+      '}',
+    ].join('; ');
+    execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', psScript], {
+      stdio: 'inherit',
+    });
   } else {
     execFileSync('zip', ['-r', '-q', zipPath, '.'], { cwd: sourceDir, stdio: 'inherit' });
   }

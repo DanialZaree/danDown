@@ -193,17 +193,117 @@ const cachedState = {
   chunks: [],
 };
 
-const ICONS = {
-  archive: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M10 12v-1"/><path d="M10 18v-2"/><path d="M10 7V6"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M15.5 22H18a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v16a2 2 0 0 0 .274 1.01"/><circle cx="10" cy="20" r="2"/></svg>`,
-  video: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m10 11 5 3-5 3v-6Z"/></svg>`,
-  audio: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 22h.5a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v3"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M2 19a2 2 0 1 1 4 0v1a2 2 0 1 1-4 0v-4a6 6 0 0 1 12 0v4a2 2 0 1 1-4 0v-1a2 2 0 1 1 4 0"/></svg>`,
-  image: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><circle cx="10" cy="12" r="2"/><path d="m20 17-1.296-1.296a2.41 2.41 0 0 0-3.408 0L9 22"/></svg>`,
-  document: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>`,
-  program: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m10 13-2 2 2 2"/><path d="m14 17 2-2-2-2"/></svg>`,
-  file: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>`,
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function createSvg(attrs, shapes) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  for (const [k, v] of Object.entries(attrs)) {
+    svg.setAttribute(k, v);
+  }
+  for (const [tag, shapeAttrs] of shapes) {
+    const el = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(shapeAttrs)) {
+      el.setAttribute(k, v);
+    }
+    svg.appendChild(el);
+  }
+  return svg;
+}
+
+const ICON_SHAPES = {
+  archive: [
+    ['path', { d: 'M10 12v-1' }],
+    ['path', { d: 'M10 18v-2' }],
+    ['path', { d: 'M10 7V6' }],
+    ['path', { d: 'M14 2v4a2 2 0 0 0 2 2h4' }],
+    ['path', { d: 'M15.5 22H18a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v16a2 2 0 0 0 .274 1.01' }],
+    ['circle', { cx: '10', cy: '20', r: '2' }],
+  ],
+  video: [
+    ['path', { d: 'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z' }],
+    ['path', { d: 'M14 2v4a2 2 0 0 0 2 2h4' }],
+    ['path', { d: 'm10 11 5 3-5 3v-6Z' }],
+  ],
+  audio: [
+    ['path', { d: 'M17.5 22h.5a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v3' }],
+    ['path', { d: 'M14 2v4a2 2 0 0 0 2 2h4' }],
+    [
+      'path',
+      {
+        d: 'M2 19a2 2 0 1 1 4 0v1a2 2 0 1 1-4 0v-4a6 6 0 0 1 12 0v4a2 2 0 1 1-4 0v-1a2 2 0 1 1 4 0',
+      },
+    ],
+  ],
+  image: [
+    ['path', { d: 'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z' }],
+    ['path', { d: 'M14 2v4a2 2 0 0 0 2 2h4' }],
+    ['circle', { cx: '10', cy: '12', r: '2' }],
+    ['path', { d: 'm20 17-1.296-1.296a2.41 2.41 0 0 0-3.408 0L9 22' }],
+  ],
+  document: [
+    ['path', { d: 'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z' }],
+    ['path', { d: 'M14 2v4a2 2 0 0 0 2 2h4' }],
+    ['path', { d: 'M10 9H8' }],
+    ['path', { d: 'M16 13H8' }],
+    ['path', { d: 'M16 17H8' }],
+  ],
+  program: [
+    ['path', { d: 'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z' }],
+    ['path', { d: 'M14 2v4a2 2 0 0 0 2 2h4' }],
+    ['path', { d: 'm10 13-2 2 2 2' }],
+    ['path', { d: 'm14 17 2-2-2-2' }],
+  ],
+  file: [
+    ['path', { d: 'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z' }],
+    ['path', { d: 'M14 2v4a2 2 0 0 0 2 2h4' }],
+  ],
 };
 
-const CHECK_SVG = `<svg class="cselect-check" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+function buildFileIconSvg(icon) {
+  return createSvg(
+    {
+      viewBox: '0 0 24 24',
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+    },
+    ICON_SHAPES[icon] || ICON_SHAPES.file,
+  );
+}
+
+function buildCheckSvg() {
+  return createSvg(
+    {
+      class: 'cselect-check',
+      width: '13',
+      height: '13',
+      viewBox: '0 0 24 24',
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': '2.4',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+    },
+    [['polyline', { points: '20 6 9 17 4 12' }]],
+  );
+}
+
+function buildDoneCheckSvg() {
+  return createSvg(
+    {
+      width: '13',
+      height: '13',
+      viewBox: '0 0 12 12',
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': '1.8',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+    },
+    [['path', { d: 'M2.6 6.3 4.9 8.6 9.4 3.6' }]],
+  );
+}
 
 const EXT_TO_MIME = {
   rar: 'application/x-rar-compressed',
@@ -523,7 +623,10 @@ function resolveMimeDisplay(rawMime, ext) {
 function renderSizeReadout(bytes, isLoading) {
   if (isLoading) {
     sizeReadoutEl.className = 'size-readout num';
-    sizeReadoutEl.innerHTML = '<span class="skeleton-pill" aria-label="Fetching file size"></span>';
+    const skeleton = document.createElement('span');
+    skeleton.className = 'skeleton-pill';
+    skeleton.setAttribute('aria-label', 'Fetching file size');
+    sizeReadoutEl.replaceChildren(skeleton);
     return;
   }
   if (bytes && bytes > 0) {
@@ -562,7 +665,7 @@ function renderCategoryMenu() {
   for (const c of customCategories) {
     if (!all.some((x) => x.toLowerCase() === c.toLowerCase())) all.push(c);
   }
-  catMenuEl.innerHTML = '';
+  catMenuEl.replaceChildren();
   all.forEach((cat) => {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -570,7 +673,10 @@ function renderCategoryMenu() {
     const isSel = cat === selectedCategory;
     btn.className = isSel ? 'cselect-item selected' : 'cselect-item';
     btn.setAttribute('aria-selected', String(isSel));
-    btn.innerHTML = `<span>${cat}</span>${isSel ? CHECK_SVG : ''}`;
+    const labelSpan = document.createElement('span');
+    labelSpan.textContent = cat;
+    btn.appendChild(labelSpan);
+    if (isSel) btn.appendChild(buildCheckSvg());
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       setSelectedCategory(cat);
@@ -581,7 +687,7 @@ function renderCategoryMenu() {
 }
 
 function renderConnectionMenu() {
-  connMenuEl.innerHTML = '';
+  connMenuEl.replaceChildren();
   CONNECTION_OPTIONS.forEach((opt) => {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -589,7 +695,10 @@ function renderConnectionMenu() {
     const isSel = opt.value === selectedChunks;
     btn.className = isSel ? 'cselect-item selected' : 'cselect-item';
     btn.setAttribute('aria-selected', String(isSel));
-    btn.innerHTML = `<span>${opt.label}</span>${isSel ? CHECK_SVG : ''}`;
+    const labelSpan = document.createElement('span');
+    labelSpan.textContent = opt.label;
+    btn.appendChild(labelSpan);
+    if (isSel) btn.appendChild(buildCheckSvg());
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       selectedChunks = opt.value;
@@ -620,9 +729,8 @@ function setSelectedCategory(cat) {
 function updatePreview(syncCategory = false) {
   const ext = getExtension(fileNameEl.value, urlInputEl.value || captureData?.url);
   const { category, icon } = classifyExtension(ext, mimeTypeEl.textContent);
-  const svg = ICONS[icon] || ICONS.file;
-  fileIconEl.innerHTML = svg;
-  p2IconEl.innerHTML = svg;
+  fileIconEl.replaceChildren(buildFileIconSvg(icon));
+  p2IconEl.replaceChildren(buildFileIconSvg(icon));
   extBadgeEl.textContent = ext ? `.${ext.toUpperCase()}` : 'FILE';
   if (syncCategory) {
     setSelectedCategory(category);
@@ -909,7 +1017,7 @@ function renderSegmentsAndTable(chunks, status) {
   if (list.length === 0) return;
 
   if (segmentsBarEl.children.length !== list.length) {
-    segmentsBarEl.innerHTML = '';
+    segmentsBarEl.replaceChildren();
     for (let i = 0; i < list.length; i += 1) {
       const track = document.createElement('div');
       track.className = 'seg-track';
@@ -956,26 +1064,40 @@ function renderSegmentsAndTable(chunks, status) {
       ? `${list.length} paused`
       : `${activeCount} of ${list.length} active`;
 
-  connTbodyEl.innerHTML = list
-    .map((seg) => {
-      const stLower = (seg.status || 'Connecting').toLowerCase();
-      const dotCls =
-        stLower === 'done'
-          ? 'done'
-          : stLower === 'paused'
-            ? 'paused'
-            : stLower === 'disconnected'
-              ? 'disconnected'
-              : stLower === 'connecting'
-                ? 'connecting'
-                : '';
-      return `<tr>
-        <td class="num">${seg.index}</td>
-        <td class="num">${formatBytes(seg.downloaded_bytes)}</td>
-        <td><span class="conn-status"><span class="conn-dot ${dotCls}"></span>${seg.status}</span></td>
-      </tr>`;
-    })
-    .join('');
+  const frag = document.createDocumentFragment();
+  for (const seg of list) {
+    const stLower = (seg.status || 'Connecting').toLowerCase();
+    const dotCls =
+      stLower === 'done'
+        ? 'done'
+        : stLower === 'paused'
+          ? 'paused'
+          : stLower === 'disconnected'
+            ? 'disconnected'
+            : stLower === 'connecting'
+              ? 'connecting'
+              : '';
+    const tr = document.createElement('tr');
+    const tdIdx = document.createElement('td');
+    tdIdx.className = 'num';
+    tdIdx.textContent = String(seg.index);
+
+    const tdBytes = document.createElement('td');
+    tdBytes.className = 'num';
+    tdBytes.textContent = formatBytes(seg.downloaded_bytes);
+
+    const tdStatus = document.createElement('td');
+    const statusSpan = document.createElement('span');
+    statusSpan.className = 'conn-status';
+    const dotSpan = document.createElement('span');
+    dotSpan.className = dotCls ? `conn-dot ${dotCls}` : 'conn-dot';
+    statusSpan.append(dotSpan, document.createTextNode(String(seg.status || 'Connecting')));
+    tdStatus.appendChild(statusSpan);
+
+    tr.append(tdIdx, tdBytes, tdStatus);
+    frag.appendChild(tr);
+  }
+  connTbodyEl.replaceChildren(frag);
 }
 
 function triggerCompletionActions() {
@@ -1101,7 +1223,7 @@ function renderProgress(data) {
 
   if (isCompleted) {
     p2BarPctEl.className = 'progress-pct num completed';
-    p2BarPctEl.innerHTML = `<svg width="13" height="13" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 6.3 4.9 8.6 9.4 3.6"/></svg>Done`;
+    p2BarPctEl.replaceChildren(buildDoneCheckSvg(), document.createTextNode('Done'));
   } else {
     p2BarPctEl.className = 'progress-pct num';
     p2BarPctEl.textContent = `${pct.toFixed(1)}%`;
