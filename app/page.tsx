@@ -23,7 +23,7 @@ import { toast } from 'sonner';
 
 import { BatchImportDialog } from '@/components/batch-import-dialog';
 import DownloadBar from '@/components/download-bar';
-import { EmptyDownloadsIntro } from '@/components/empty-download-intro';
+import { EmptyDownloadsIntro, type EmptyDownloadsVariant } from '@/components/empty-download-intro';
 import { QueueSettingsDialog } from '@/components/queue-settings-dialog';
 import { StatusFooter } from '@/components/status-footer';
 import { Button } from '@/components/ui/button';
@@ -38,6 +38,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { getAppSettings, syncSettingsToBridge } from '@/lib/app-settings';
 import { assignDownloadsToQueue, updateQueue } from '@/lib/queues';
+import { labelForMime } from '@/utils/mime-utils';
 
 import { useDownloads } from '../components/download-context';
 import DownloadItem from '../components/download-item';
@@ -73,7 +74,16 @@ function matchesStatusFilter(s: Status, filter: StatusFilter): boolean {
 }
 
 export default function Page() {
-  const { filteredDownloads, isLoading, removeDownload, queues, selectedQueueId } = useDownloads();
+  const {
+    filteredDownloads,
+    isLoading,
+    removeDownload,
+    queues,
+    selectedQueueId,
+    selectedMimeType,
+    setSelectedMimeType,
+    setSelectedQueueId,
+  } = useDownloads();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [queueBatchOpen, setQueueBatchOpen] = useState(false);
   const [queueSettingsOpen, setQueueSettingsOpen] = useState(false);
@@ -347,6 +357,37 @@ export default function Page() {
       }
     }
   };
+
+  const handlePasteFromClipboard = async () => {
+    try {
+      const clip = (await navigator.clipboard.readText()).trim();
+      if (clip) {
+        setUrl(clip);
+        toast.success('Pasted link from clipboard');
+        return;
+      }
+      toast.info('Clipboard is empty — paste a URL in the bar above');
+    } catch {
+      toast.info('Click the URL bar above and press Ctrl+V to paste a link');
+    }
+  };
+
+  const emptyVariant: EmptyDownloadsVariant = (() => {
+    const q = searchQuery.trim();
+    if (q) {
+      return { kind: 'search', query: q, hasStatusFilter: statusFilter !== 'all' };
+    }
+    if (statusFilter !== 'all' && filteredDownloads.length > 0) {
+      return { kind: 'status', status: statusFilter };
+    }
+    if (activeQueue) {
+      return { kind: 'queue', queueName: activeQueue.name };
+    }
+    if (selectedMimeType) {
+      return { kind: 'category', categoryLabel: labelForMime(selectedMimeType) };
+    }
+    return { kind: 'fresh' };
+  })();
 
   if (isLoading) {
     return (
@@ -669,13 +710,23 @@ export default function Page() {
         )}
 
         {ordered.length === 0 ? (
-          filteredDownloads.length > 0 ? (
-            <div className="text-muted-foreground py-16 text-center text-xs">
-              No downloads match the current search or filter.
-            </div>
-          ) : (
-            <EmptyDownloadsIntro />
-          )
+          <EmptyDownloadsIntro
+            variant={emptyVariant}
+            onPasteUrl={() => void handlePasteFromClipboard()}
+            onOpenBatchImport={() => setQueueBatchOpen(true)}
+            onOpenQueueSettings={() => setQueueSettingsOpen(true)}
+            onClearSearch={() => setSearchQuery('')}
+            onResetFilters={() => {
+              setSearchQuery('');
+              setStatusFilter('all');
+            }}
+            onShowAll={() => {
+              setSearchQuery('');
+              setStatusFilter('all');
+              setSelectedMimeType(null);
+              setSelectedQueueId(null);
+            }}
+          />
         ) : (
           <div className="flex flex-col gap-2">
             <AnimatePresence initial={false}>

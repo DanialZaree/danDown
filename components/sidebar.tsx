@@ -239,6 +239,18 @@ export default function AppSidebar() {
             )}
 
             <SidebarMenu>
+              {queues.length === 0 && !creatingQueue && (
+                <li className="px-1 py-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setCreatingQueue(true)}
+                    className="border-border/70 text-muted-foreground/80 hover:border-border hover:text-foreground flex h-8 w-full items-center gap-2 rounded-lg border border-dashed px-2.5 text-xs transition-colors"
+                  >
+                    <Plus className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">Create a queue</span>
+                  </button>
+                </li>
+              )}
               {queues.map((queue) => {
                 const count = queue.downloadIds.filter((id) => existingDownloadIds.has(id)).length;
                 const isSelected = pathname === '/' && selectedQueueId === queue.id;

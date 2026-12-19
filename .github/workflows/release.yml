@@ -94,7 +94,7 @@ jobs:
           path: |
             src-tauri/binaries/aria2c-aarch64-apple-darwin
             src-tauri/binaries/aria2c-x86_64-apple-darwin
-          key: macos-aria2-1.37.0-standalone-v1
+          key: macos-aria2-1.37.0-standalone-v2
 
       - name: Build standalone macOS aria2c binaries
         if: matrix.name == 'macos' && steps.aria2-cache.outputs.cache-hit != 'true'
@@ -148,10 +148,12 @@ jobs:
               strip -x src/aria2c
               cp src/aria2c "${OUT}"
               chmod +x "${OUT}"
+              codesign --force --sign - "${OUT}"
             )
             rm -rf "${WORKDIR}"
             file "${OUT}"
             otool -L "${OUT}"
+            codesign --verify --verbose "${OUT}"
             if otool -L "${OUT}" | grep -E '/opt/homebrew|/usr/local'; then
               echo "Unexpected non-system dylib dependency in ${OUT}"
               exit 1
@@ -169,6 +171,10 @@ jobs:
           if [ "${{ matrix.name }}" = "macos" ]; then
             node scripts/prepare-sidecar.mjs --target aarch64-apple-darwin
             node scripts/prepare-sidecar.mjs --target x86_64-apple-darwin
+            codesign --force --sign - src-tauri/binaries/aria2c-aarch64-apple-darwin
+            codesign --force --sign - src-tauri/binaries/aria2c-x86_64-apple-darwin
+            codesign --force --sign - src-tauri/binaries/yt-dlp-aarch64-apple-darwin
+            codesign --force --sign - src-tauri/binaries/yt-dlp-x86_64-apple-darwin
           else
             node scripts/prepare-sidecar.mjs
           fi
@@ -344,3 +350,73 @@ jobs:
             "https://api.github.com/repos/DanialZaree/dandownSite/dispatches" \
             -d "{\"event_type\":\"dandown-release\",\"client_payload\":{\"tag\":\"${{ steps.meta.outputs.tag }}\"}}"
           echo "Dispatched dandown-release event for ${{ steps.meta.outputs.tag }} to DanialZaree/dandownSite."
+
+      - name: Update Homebrew Tap Cask (DanialZaree/homebrew-tap)
+        env:
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        shell: bash
+        run: |
+          if [ -z "${TAP_TOKEN}" ]; then
+            echo "HOMEBREW_TAP_TOKEN secret not set; skipping automatic Homebrew cask update."
+            exit 0
+          fi
+          TAG="${{ steps.meta.outputs.tag }}"
+          VER="${TAG#v}"
+          ARM_SHA=$(awk '/_aarch64\.dmg$/ {print $1}' release-dist/SHA256SUMS.txt | head -n 1)
+          X64_SHA=$(awk '/_x64\.dmg$/ {print $1}' release-dist/SHA256SUMS.txt | head -n 1)
+          if [ -z "${ARM_SHA}" ] || [ -z "${X64_SHA}" ]; then
+            echo "Missing macOS DMG checksums in SHA256SUMS.txt; skipping Homebrew cask update."
+            exit 0
+          fi
+
+          git clone "https://x-access-token:${TAP_TOKEN}@github.com/DanialZaree/homebrew-tap.git" /tmp/homebrew-tap
+          mkdir -p /tmp/homebrew-tap/Casks
+          cat > /tmp/homebrew-tap/Casks/dandown.rb <<EOF
+          cask "dandown" do
+            arch arm: "aarch64", intel: "x64"
+
+            version "${VER}"
+            sha256 arm:   "${ARM_SHA}",
+                   intel: "${X64_SHA}"
+
+            url "https://github.com/DanialZaree/danDown/releases/download/v#{version}/danDown.Beta._#{version}_#{arch}.dmg",
+                verified: "github.com/DanialZaree/danDown/"
+            name "danDown"
+            desc "Fast, crash-resistant cross-platform download manager built with Rust and Tauri"
+            homepage "https://dandown.tech"
+
+            livecheck do
+              url :url
+              strategy :github_latest
+            end
+
+            app "danDown (Beta).app"
+
+            postflight do
+              system_command "/usr/bin/xattr",
+                             args: ["-cr", "#{appdir}/danDown (Beta).app"],
+                             sudo: false
+              system_command "/usr/bin/codesign",
+                             args: ["--force", "--deep", "--sign", "-", "#{appdir}/danDown (Beta).app"],
+                             sudo: false
+            end
+
+            zap trash: [
+              "~/Library/Application Support/com.dandown.app",
+              "~/Library/Caches/com.dandown.app",
+              "~/Library/Preferences/com.dandown.app.plist",
+              "~/Library/Saved Application State/com.dandown.app.savedState",
+            ]
+          end
+          EOF
+
+          cd /tmp/homebrew-tap
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet Casks/dandown.rb; then
+            echo "Homebrew cask already at v${VER}."
+            exit 0
+          fi
+          git add Casks/dandown.rb
+          git commit -m "chore(cask): update dandown to v${VER}"
+          git push origin HEAD:main

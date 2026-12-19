@@ -20,6 +20,6 @@
 ## Branding & File Structure
 
 - Never commit `Ferrix` artifacts, `.rar`, or `.zip` files into git history.
-- The real danDown logo (`src-tauri/icons/icon.png`) is two solid white downward triangles inside a dark rounded square.
+- The real danDown logo (`src-tauri/icons/icon.png`) is two solid white downward triangles inside a borderless matte dark (`#111113`) Apple continuous squircle.
 - Downloads auto-categorize by default into `danDown/video`, `danDown/img`, `danDown/audio`, `danDown/archives`, `danDown/programs`, `danDown/documents`, and `danDown/other`.
 - Keep the minimal original design of `docs/index.html` for `https://danialzaree.github.io/downdan/`.
