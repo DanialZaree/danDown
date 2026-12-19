@@ -211,8 +211,26 @@ function renderThisPage() {
   if (cachedMedia.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'empty-state';
-    empty.textContent =
+    const msg = document.createElement('div');
+    msg.textContent =
       'No media streams detected on this tab yet. Play the video or use Grab All Links.';
+    empty.appendChild(msg);
+    if (activeTabInfo?.url && /^https?:\/\//i.test(activeTabInfo.url)) {
+      const btnWrap = document.createElement('div');
+      btnWrap.style.marginTop = '10px';
+      const tryVideoBtn = document.createElement('button');
+      tryVideoBtn.type = 'button';
+      tryVideoBtn.className = 'btn-outline-sm';
+      tryVideoBtn.textContent = 'Inspect Page Video in danDown';
+      tryVideoBtn.addEventListener('click', () => {
+        void chrome.runtime.sendMessage({
+          type: 'OPEN_VIDEO_IN_APP',
+          url: activeTabInfo.url,
+        });
+      });
+      btnWrap.appendChild(tryVideoBtn);
+      empty.appendChild(btnWrap);
+    }
     mediaContainer.replaceChildren(empty);
     return;
   }
@@ -238,20 +256,99 @@ function renderThisPage() {
     name.textContent = m.title || fallbackName;
     name.title = m.url;
 
-    const dlBtn = document.createElement('button');
-    dlBtn.type = 'button';
-    dlBtn.className = 'mini-btn';
-    dlBtn.textContent = 'Download';
-    dlBtn.addEventListener('click', () => {
-      void chrome.runtime.sendMessage({
-        type: 'DOWNLOAD_MEDIA_ITEM',
-        item: m,
-        pageTitle: activeTabInfo?.title || '',
-        pageUrl: activeTabInfo?.url || '',
-      });
-    });
+    const actions = document.createElement('div');
+    actions.className = 'row-actions';
 
-    top.append(tag, name, dlBtn);
+    if (m.isPageMedia) {
+      if (m.isPlaylist) {
+        const plBtn = document.createElement('button');
+        plBtn.type = 'button';
+        plBtn.className = 'mini-btn';
+        plBtn.textContent = 'Select Videos';
+        plBtn.addEventListener('click', async () => {
+          plBtn.disabled = true;
+          plBtn.textContent = 'Opening…';
+          await chrome.runtime.sendMessage({
+            type: 'DOWNLOAD_MEDIA_ITEM',
+            item: m,
+            mode: 'quality',
+            pageTitle: activeTabInfo?.title || '',
+            pageUrl: activeTabInfo?.url || '',
+          });
+          plBtn.textContent = 'Opened ✓';
+          setTimeout(() => {
+            plBtn.disabled = false;
+            plBtn.textContent = 'Select Videos';
+          }, 1500);
+        });
+        actions.appendChild(plBtn);
+      } else {
+        const dlBtn = document.createElement('button');
+        dlBtn.type = 'button';
+        dlBtn.className = 'mini-btn';
+        dlBtn.textContent = 'Download';
+        dlBtn.addEventListener('click', async () => {
+          dlBtn.disabled = true;
+          dlBtn.textContent = 'Starting…';
+          const res = await chrome.runtime
+            .sendMessage({
+              type: 'DOWNLOAD_MEDIA_ITEM',
+              item: m,
+              mode: 'instant',
+              pageTitle: activeTabInfo?.title || '',
+              pageUrl: activeTabInfo?.url || '',
+            })
+            .catch(() => null);
+          dlBtn.textContent = res?.ok ? 'Queued ✓' : 'Retry';
+          if (res?.ok) {
+            void pollDownloads();
+          }
+          setTimeout(() => {
+            dlBtn.disabled = false;
+            dlBtn.textContent = 'Download';
+          }, 1800);
+        });
+
+        const qualBtn = document.createElement('button');
+        qualBtn.type = 'button';
+        qualBtn.className = 'mini-btn';
+        qualBtn.textContent = 'Quality';
+        qualBtn.title = 'Choose resolution, audio-only, or playlist options in danDown';
+        qualBtn.addEventListener('click', async () => {
+          qualBtn.disabled = true;
+          qualBtn.textContent = 'Opening…';
+          await chrome.runtime.sendMessage({
+            type: 'DOWNLOAD_MEDIA_ITEM',
+            item: m,
+            mode: 'quality',
+            pageTitle: activeTabInfo?.title || '',
+            pageUrl: activeTabInfo?.url || '',
+          });
+          setTimeout(() => {
+            qualBtn.disabled = false;
+            qualBtn.textContent = 'Quality';
+          }, 1500);
+        });
+
+        actions.append(dlBtn, qualBtn);
+      }
+    } else {
+      const dlBtn = document.createElement('button');
+      dlBtn.type = 'button';
+      dlBtn.className = 'mini-btn';
+      dlBtn.textContent = 'Download';
+      dlBtn.addEventListener('click', () => {
+        void chrome.runtime.sendMessage({
+          type: 'DOWNLOAD_MEDIA_ITEM',
+          item: m,
+          pageTitle: activeTabInfo?.title || '',
+          pageUrl: activeTabInfo?.url || '',
+        });
+      });
+      actions.appendChild(dlBtn);
+    }
+
+    top.append(tag, name, actions);
     card.appendChild(top);
     mediaContainer.appendChild(card);
   }
@@ -260,15 +357,22 @@ function renderThisPage() {
 function renderSettings() {
   $('pref-auto-intercept').checked = currentPrefs.autoIntercept !== false;
   $('pref-show-popup').checked = currentPrefs.showPopup !== false;
-  $('pref-floating-button').checked = currentPrefs.floatingButton !== false;
   $('pref-selection-pill').checked = currentPrefs.selectionPill !== false;
 }
 
+const controlBusy = new Set();
+
 async function controlItem(id, action) {
-  await fetch(`${BRIDGE_BASE}/${action}?id=${encodeURIComponent(id)}`, { method: 'POST' }).catch(
-    () => {},
-  );
-  await pollDownloads();
+  if (controlBusy.has(id)) return;
+  controlBusy.add(id);
+  try {
+    await fetch(`${BRIDGE_BASE}/${action}?id=${encodeURIComponent(id)}`, { method: 'POST' }).catch(
+      () => {},
+    );
+    await pollDownloads();
+  } finally {
+    controlBusy.delete(id);
+  }
 }
 
 async function openItem(id, mode) {
@@ -371,7 +475,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   bindPrefToggle('pref-auto-intercept', 'autoIntercept');
   bindPrefToggle('pref-show-popup', 'showPopup');
-  bindPrefToggle('pref-floating-button', 'floatingButton');
   bindPrefToggle('pref-selection-pill', 'selectionPill');
 
   void loadState();

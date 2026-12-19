@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "danDown Download Manager Integration",
-  "version": "0.7.4",
+  "version": "0.7.5",
   "description": "Capture browser downloads, batch links, and media streams with an interactive confirmation dialog and status panel for danDown.",
   "icons": {
     "16": "icons/icon16.png",

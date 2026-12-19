@@ -53,7 +53,7 @@ impl Default for AppDefaultsPayload {
             global_speed_limit_kbps: 0,
             ext_auto_intercept: true,
             ext_show_popup: true,
-            ext_floating_button: true,
+            ext_floating_button: false,
             ext_selection_pill: true,
             ext_min_capture_mb: 0.0,
             ext_ignored_domains: Vec::new(),
@@ -136,6 +136,12 @@ struct ExtensionCapturePayload {
     headers: Option<HashMap<String, String>>,
     chunk_count: Option<i64>,
     start_paused: Option<bool>,
+    format_id: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct OpenVideoDialogPayload {
+    url: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -406,6 +412,31 @@ async fn handle_connection(mut stream: TcpStream) {
             });
             let _ = write_json(&mut stream, 200, true, "danDown window shown", None).await;
         }
+        ("POST", "/open-video-dialog") => {
+            use tauri::Manager;
+            let body = &buf[header_end..buf.len().min(header_end + content_length)];
+            if let Ok(parsed) = serde_json::from_slice::<OpenVideoDialogPayload>(body) {
+                let target_url = parsed.url.trim().to_string();
+                if target_url.is_empty() {
+                    let _ = write_json(&mut stream, 400, false, "Missing url", None).await;
+                    return;
+                }
+                let handle = Registry::get_state().app_handle.clone();
+                let main_handle = handle.clone();
+                let _ = handle.run_on_main_thread(move || {
+                    if let Some(win) = main_handle.get_webview_window("main") {
+                        let _ = win.set_skip_taskbar(false);
+                        let _ = win.show();
+                        let _ = win.unminimize();
+                        let _ = win.set_focus();
+                    }
+                });
+                crate::emitter::Emitter::emit_event("open_video_dialog", target_url);
+                let _ = write_json(&mut stream, 200, true, "Opened video dialog", None).await;
+            } else {
+                let _ = write_json(&mut stream, 400, false, "Invalid payload", None).await;
+            }
+        }
         ("POST", "/pick-folder") => {
             let dir = query.get("dir").cloned();
             handle_pick_folder(&mut stream, dir).await;
@@ -482,6 +513,52 @@ async fn handle_connection(mut stream: TcpStream) {
                     }
 
                     let start_paused = payload.start_paused.unwrap_or(false);
+
+                    // Route video/social pages (YouTube, Instagram Reels, TikTok, X, Twitch, etc.)
+                    // through yt-dlp so they always download as playable media instead of raw HTML.
+                    if crate::ytdlp::is_supported_video_site_url(&payload.url) {
+                        let fmt = payload
+                            .format_id
+                            .as_deref()
+                            .map(str::trim)
+                            .filter(|s| !s.is_empty())
+                            .unwrap_or("auto")
+                            .to_string();
+                        match crate::ytdlp::start_ytdlp_download_with_pause(
+                            payload.url,
+                            fmt,
+                            clean_title,
+                            clean_dir,
+                            None,
+                            Some("auto".to_string()),
+                            None,
+                            None,
+                            None,
+                            start_paused,
+                        )
+                        .await
+                        {
+                            Ok(download_id) => {
+                                let _ = write_json(
+                                    &mut stream,
+                                    200,
+                                    true,
+                                    if start_paused {
+                                        "Video queued for later"
+                                    } else {
+                                        "Video download started in danDown"
+                                    },
+                                    Some(download_id),
+                                )
+                                .await;
+                            }
+                            Err(err) => {
+                                let _ = write_json(&mut stream, 400, false, &err, None).await;
+                            }
+                        }
+                        return;
+                    }
+
                     let options = DownloadOptions {
                         file_path: clean_dir,
                         file_name: clean_title,
@@ -704,6 +781,11 @@ async fn handle_status(stream: &mut TcpStream, download_id: i64) {
         speed_bps = live.speed_bps;
         disk_speed_bps = live.speed_bps;
         eta_secs = live.eta_secs;
+    } else if let Some((yt_dl, yt_tot)) = crate::ytdlp::get_live_progress(download_id) {
+        downloaded_bytes = yt_dl;
+        if yt_tot > 0 {
+            total_bytes = yt_tot;
+        }
     } else if let Some(report) = Registry::get_state().reports.get(&download_id) {
         downloaded_bytes = report.total_downloaded_bytes.load(Ordering::Relaxed);
         if report.total_bytes > 0 {
@@ -863,6 +945,11 @@ async fn handle_downloads_list(stream: &mut TcpStream) {
                 downloaded_bytes = live.downloaded_bytes;
                 if live.total_bytes > 0 {
                     total_bytes = live.total_bytes;
+                }
+            } else if let Some((yt_dl, yt_tot)) = crate::ytdlp::get_live_progress(d.id) {
+                downloaded_bytes = yt_dl;
+                if yt_tot > 0 {
+                    total_bytes = yt_tot;
                 }
             } else if let Some(report) = reports.get(&d.id) {
                 downloaded_bytes = report.total_downloaded_bytes.load(Ordering::Relaxed);

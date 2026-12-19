@@ -2,15 +2,29 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 import { open } from '@tauri-apps/plugin-dialog';
-import { DownloadIcon, FileUp, Film, Link2, ListPlus, SlidersHorizontal } from 'lucide-react';
+import {
+  DownloadIcon,
+  FileUp,
+  Film,
+  Link2,
+  ListPlus,
+  ListVideo,
+  SlidersHorizontal,
+} from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { extractUrlsFromText, getAppSettings, isSupportedVideoSiteUrl } from '@/lib/app-settings';
+import {
+  extractUrlsFromText,
+  getAppSettings,
+  isPurePlaylistUrl,
+  isSupportedVideoSiteUrl,
+} from '@/lib/app-settings';
 import { assignDownloadsToQueue } from '@/lib/queues';
 import { cn } from '@/lib/utils';
 import { urlFormSchema } from '@/lib/validation';
@@ -58,6 +72,21 @@ export default function DownloadBar({
       form.setValue('url', url, { shouldValidate: false });
     }
   }, [form, url]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('__TAURI_INTERNALS__' in window)) {
+      return undefined;
+    }
+    const unlisten = listen<string>('open_video_dialog', (ev) => {
+      const target = String(ev.payload || '').trim();
+      if (!target) return;
+      setVideoProbeUrl(target);
+      setVideoDialogOpen(true);
+    });
+    return () => {
+      unlisten.then((fn) => fn());
+    };
+  }, []);
 
   useEffect(() => {
     const handleGlobalPaste = (ev: ClipboardEvent) => {
@@ -298,10 +327,23 @@ export default function DownloadBar({
                   setVideoProbeUrl(url.trim());
                   setVideoDialogOpen(true);
                 }}
-                title="Choose video/audio quality (yt-dlp)"
+                title={
+                  isPurePlaylistUrl(url)
+                    ? 'Select videos and quality from playlist (yt-dlp)'
+                    : 'Choose video/audio quality (yt-dlp)'
+                }
               >
-                <Film className="mr-1 h-3.5 w-3.5" />
-                Video
+                {isPurePlaylistUrl(url) ? (
+                  <>
+                    <ListVideo className="mr-1 h-3.5 w-3.5" />
+                    Playlist
+                  </>
+                ) : (
+                  <>
+                    <Film className="mr-1 h-3.5 w-3.5" />
+                    Video
+                  </>
+                )}
               </Button>
             )}
             {hasUrl && (

@@ -285,6 +285,7 @@ pub async fn run() {
             command::update_ytdlp,
             command::install_ffmpeg,
             command::probe_video_formats,
+            command::probe_video_playlist,
             command::download_video_with_ytdlp,
             commands::engine_get_version,
             commands::engine_add_uri,

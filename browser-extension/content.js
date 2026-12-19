@@ -1,7 +1,6 @@
 (() => {
   if (window !== window.top) return;
 
-  const HOST_ID = 'dandown-floating-bar-host';
   const SELECTION_HOST_ID = 'dandown-selection-pill-host';
   const URL_TEXT_RE = /(?:https?|s?ftp):\/\/[^\s"'<>]+|magnet:\?[^\s"'<>]+/gi;
   const SIZE_HINT_RE = /\b\d+(?:\.\d+)?\s*(?:B|KB|MB|GB|TB|KiB|MiB|GiB)\b/i;
@@ -46,14 +45,8 @@
     'torrent',
   ]);
 
-  let currentItems = [];
-  let dismissed = false;
-  let expanded = false;
-  let shadowRoot = null;
-
   // Contextual selection pill state
   let selectionPillEnabled = true;
-  let floatingButtonEnabled = true;
   let ignoredDomains = [];
   let ignoredExts = [];
   let selectionShadowRoot = null;
@@ -91,10 +84,9 @@
   }
 
   chrome.storage?.local?.get?.(
-    { selectionPill: true, floatingButton: true, ignoredDomains: [], ignoredExts: [] },
+    { selectionPill: true, ignoredDomains: [], ignoredExts: [] },
     (prefs) => {
       selectionPillEnabled = prefs?.selectionPill !== false;
-      floatingButtonEnabled = prefs?.floatingButton !== false;
       ignoredDomains = Array.isArray(prefs?.ignoredDomains) ? prefs.ignoredDomains : [];
       ignoredExts = Array.isArray(prefs?.ignoredExts) ? prefs.ignoredExts : [];
     },
@@ -106,16 +98,11 @@
       selectionPillEnabled = changes.selectionPill.newValue !== false;
       if (!selectionPillEnabled) hideSelectionPill();
     }
-    if (changes.floatingButton) {
-      floatingButtonEnabled = changes.floatingButton.newValue !== false;
-      render();
-    }
     if (changes.ignoredDomains) {
       ignoredDomains = Array.isArray(changes.ignoredDomains.newValue)
         ? changes.ignoredDomains.newValue
         : [];
       if (isCurrentSiteIgnored()) hideSelectionPill();
-      render();
     }
     if (changes.ignoredExts) {
       ignoredExts = Array.isArray(changes.ignoredExts.newValue) ? changes.ignoredExts.newValue : [];
@@ -609,7 +596,7 @@
 
   document.addEventListener('mousedown', (e) => {
     const path = e.composedPath?.() || [];
-    if (path.some((n) => n?.id === SELECTION_HOST_ID || n?.id === HOST_ID)) {
+    if (path.some((n) => n?.id === SELECTION_HOST_ID)) {
       return;
     }
     lastPointer = { x: e.clientX, y: e.clientY };
@@ -618,7 +605,7 @@
 
   document.addEventListener('mouseup', (e) => {
     const path = e.composedPath?.() || [];
-    if (path.some((n) => n?.id === SELECTION_HOST_ID || n?.id === HOST_ID)) {
+    if (path.some((n) => n?.id === SELECTION_HOST_ID)) {
       return;
     }
     lastPointer = { x: e.clientX, y: e.clientY };
@@ -669,241 +656,6 @@
     },
     true,
   );
-
-  // =========================================================================
-  // Existing Floating Video/Audio Stream Bar
-  // =========================================================================
-
-  function ensureHost() {
-    let host = document.getElementById(HOST_ID);
-    if (host) return host;
-
-    host = document.createElement('div');
-    host.id = HOST_ID;
-    host.style.position = 'fixed';
-    host.style.top = '16px';
-    host.style.right = '16px';
-    host.style.zIndex = '2147483647';
-    shadowRoot = host.attachShadow({ mode: 'open' });
-    document.documentElement.appendChild(host);
-    return host;
-  }
-
-  function render() {
-    const existing = document.getElementById(HOST_ID);
-    if (
-      !floatingButtonEnabled ||
-      isCurrentSiteIgnored() ||
-      dismissed ||
-      currentItems.length === 0
-    ) {
-      if (existing) existing.remove();
-      return;
-    }
-
-    ensureHost();
-    const primary = currentItems[0];
-
-    const styleEl = document.createElement('style');
-    styleEl.textContent = `
-      .wrap {
-        font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-        color: #fafafa;
-      }
-      .pill {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        background: #141414;
-        border: 1px solid #2a2a2a;
-        border-radius: 999px;
-        padding: 6px 10px 6px 10px;
-        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
-        font-size: 12px;
-        font-weight: 600;
-      }
-      .main-btn {
-        all: unset;
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
-        cursor: pointer;
-        color: #fafafa;
-      }
-      .icon {
-        width: 20px;
-        height: 20px;
-        border-radius: 999px;
-        background: #fafafa;
-        display: grid;
-        place-items: center;
-        font-size: 12px;
-        font-weight: 800;
-        color: #171717;
-      }
-      .count {
-        background: #262626;
-        border: 1px solid #323232;
-        color: #fafafa;
-        font-size: 10px;
-        padding: 1px 6px;
-        border-radius: 999px;
-      }
-      .close-btn {
-        all: unset;
-        cursor: pointer;
-        color: #a1a1aa;
-        font-size: 14px;
-        line-height: 1;
-        padding: 0 3px;
-      }
-      .close-btn:hover { color: #fafafa; }
-      .menu {
-        margin-top: 6px;
-        width: 290px;
-        max-height: 220px;
-        overflow-y: auto;
-        background: #141414;
-        border: 1px solid #2a2a2a;
-        border-radius: 10px;
-        padding: 6px;
-        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
-        display: flex;
-        flex-direction: column;
-        gap: 5px;
-      }
-      .item {
-        all: unset;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        padding: 6px 8px;
-        border-radius: 7px;
-        cursor: pointer;
-        background: #1d1d1d;
-        border: 1px solid #2a2a2a;
-        font-size: 12px;
-      }
-      .item:hover { background: #262626; }
-      .tag {
-        font-size: 10px;
-        font-weight: 700;
-        padding: 1px 5px;
-        border-radius: 4px;
-        background: #fafafa;
-        color: #171717;
-        flex-shrink: 0;
-      }
-      .name {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        flex: 1;
-      }
-    `;
-
-    const wrapEl = document.createElement('div');
-    wrapEl.className = 'wrap';
-
-    const pillEl = document.createElement('div');
-    pillEl.className = 'pill';
-
-    const primaryBtn = document.createElement('button');
-    primaryBtn.className = 'main-btn';
-    primaryBtn.id = 'dd-primary';
-    primaryBtn.type = 'button';
-
-    const iconSpan = document.createElement('span');
-    iconSpan.className = 'icon';
-    iconSpan.appendChild(buildDanDownLogoSvg(11));
-
-    const labelSpan = document.createElement('span');
-    labelSpan.textContent = 'Download with danDown';
-
-    primaryBtn.append(iconSpan, labelSpan);
-    if (currentItems.length > 1) {
-      const countSpan = document.createElement('span');
-      countSpan.className = 'count';
-      countSpan.textContent = String(currentItems.length);
-      primaryBtn.appendChild(countSpan);
-    }
-
-    const closeBtn = document.createElement('button');
-    closeBtn.className = 'close-btn';
-    closeBtn.id = 'dd-close';
-    closeBtn.type = 'button';
-    closeBtn.title = 'Dismiss';
-    closeBtn.textContent = '×';
-
-    pillEl.append(primaryBtn, closeBtn);
-    wrapEl.appendChild(pillEl);
-
-    let menu = null;
-    if (expanded && currentItems.length > 1) {
-      menu = document.createElement('div');
-      menu.className = 'menu';
-      menu.id = 'dd-menu';
-      wrapEl.appendChild(menu);
-    }
-
-    shadowRoot.replaceChildren(styleEl, wrapEl);
-
-    primaryBtn.addEventListener('click', () => {
-      if (currentItems.length === 1) {
-        chrome.runtime.sendMessage({
-          type: 'OPEN_CAPTURE_POPUP',
-          url: primary.url,
-          title: primary.title || document.title,
-          referrer: primary.referrer || window.location.href,
-          kind: primary.type,
-        });
-      } else {
-        expanded = !expanded;
-        render();
-      }
-    });
-
-    closeBtn.addEventListener('click', () => {
-      dismissed = true;
-      render();
-    });
-
-    if (menu) {
-      for (const item of currentItems) {
-        const btn = document.createElement('button');
-        btn.className = 'item';
-        const tag = document.createElement('span');
-        tag.className = 'tag';
-        tag.textContent = item.type;
-        const name = document.createElement('span');
-        name.className = 'name';
-        name.textContent = item.title || item.url.split('/').pop()?.split('?')[0] || item.url;
-        btn.append(tag, name);
-        btn.addEventListener('click', () => {
-          expanded = false;
-          render();
-          chrome.runtime.sendMessage({
-            type: 'OPEN_CAPTURE_POPUP',
-            url: item.url,
-            title: item.title || document.title,
-            referrer: item.referrer || window.location.href,
-            kind: item.type,
-          });
-        });
-        menu.appendChild(btn);
-      }
-    }
-  }
-
-  chrome.runtime.onMessage.addListener((msg) => {
-    if (msg?.type === 'MEDIA_DETECTED') {
-      currentItems = Array.isArray(msg.items) ? msg.items : [];
-      if (currentItems.length > 0) {
-        dismissed = false;
-      }
-      render();
-    }
-  });
 
   // Alt+click bypasses extension interception so browser downloads directly
   document.addEventListener(

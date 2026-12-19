@@ -35,7 +35,7 @@ function recordHandledDownloadId(id) {
 const DEFAULT_PREFS = {
   autoIntercept: true,
   showPopup: true,
-  floatingButton: true,
+  floatingButton: false,
   selectionPill: true,
   minCaptureMb: 0,
   ignoredDomains: [],
@@ -59,7 +59,7 @@ async function syncBridgeDefaults(force = false) {
     const patch = {
       autoIntercept: data.ext_auto_intercept !== false,
       showPopup: data.ext_show_popup !== false,
-      floatingButton: data.ext_floating_button !== false,
+      floatingButton: false,
       selectionPill: data.ext_selection_pill !== false,
       minCaptureMb: Number.isFinite(parsedMin) && parsedMin >= 0 ? parsedMin : 0,
       ignoredDomains: Array.isArray(data.ext_ignored_domains) ? data.ext_ignored_domains : [],
@@ -73,6 +73,9 @@ async function syncBridgeDefaults(force = false) {
 }
 
 let lastCookieSyncAt = 0;
+
+const FRAGMENTED_CDN_RE =
+  /(googlevideo\.com\/videoplayback|fbcdn\.net\/|cdninstagram\.com\/|tiktokcdn|twimg\.com\/ext_tw_video|v\.redd\.it\/.*DASH_)/i;
 
 function isVideoSiteUrl(rawUrl) {
   if (!rawUrl || !/^https?:\/\//i.test(rawUrl)) return false;
@@ -88,10 +91,254 @@ function isVideoSiteUrl(rawUrl) {
       'tiktok.com',
       'vimeo.com',
       'soundcloud.com',
+      'reddit.com',
+      'facebook.com',
+      'fb.watch',
+      'dailymotion.com',
+      'rumble.com',
+      'bilibili.com',
     ].some((d) => host === d || host.endsWith(`.${d}`));
   } catch {
     return false;
   }
+}
+
+function cleanPageTitle(rawTitle, site) {
+  let t = String(rawTitle || '').trim();
+  t = t
+    .replace(/^\(\d+\)\s*/, '')
+    .replace(
+      /\s*[-–—|]\s*(YouTube|Instagram|TikTok|X|Twitter|Twitch|Vimeo|SoundCloud|Dailymotion|Reddit|Facebook)\s*$/i,
+      '',
+    )
+    .trim();
+  return t || site || 'Page Media';
+}
+
+/**
+ * Recognizes playable video / reel / playlist pages (YouTube, Instagram Reels & Posts,
+ * TikTok, X/Twitter, Twitch, Vimeo, Reddit, Facebook, SoundCloud, etc.) so they always
+ * appear in the extension's "This Page" tab and toolbar badge even when the site uses MSE/blobs.
+ */
+function detectPageVideoEntries(tab) {
+  const rawUrl = tab?.url || '';
+  if (!rawUrl || !/^https?:\/\//i.test(rawUrl)) return [];
+  let u;
+  try {
+    u = new URL(rawUrl);
+  } catch {
+    return [];
+  }
+  const host = u.hostname.toLowerCase();
+  const path = u.pathname.toLowerCase();
+  const out = [];
+
+  if (host === 'youtube.com' || host.endsWith('.youtube.com') || host === 'youtu.be') {
+    const listId = u.searchParams.get('list')?.trim() || '';
+    const title = cleanPageTitle(tab?.title, 'YouTube');
+    if (path.startsWith('/playlist') && listId) {
+      out.push({
+        url: rawUrl,
+        type: 'PLAYLIST',
+        title,
+        referrer: rawUrl,
+        isPageMedia: true,
+        isPlaylist: true,
+        site: 'YouTube',
+      });
+    } else if (
+      (host === 'youtu.be' && path.length > 1) ||
+      path.startsWith('/watch') ||
+      path.startsWith('/shorts/') ||
+      path.startsWith('/live/')
+    ) {
+      out.push({
+        url: rawUrl,
+        type: path.startsWith('/shorts/') ? 'SHORT' : 'YOUTUBE',
+        title,
+        referrer: rawUrl,
+        isPageMedia: true,
+        isPlaylist: false,
+        hasPlaylist: Boolean(listId),
+        site: 'YouTube',
+      });
+      if (listId) {
+        out.push({
+          url: `https://www.youtube.com/playlist?list=${encodeURIComponent(listId)}`,
+          type: 'PLAYLIST',
+          title: `Full Playlist (${title})`,
+          referrer: rawUrl,
+          isPageMedia: true,
+          isPlaylist: true,
+          site: 'YouTube',
+        });
+      }
+    }
+    return out;
+  }
+
+  if (host === 'instagram.com' || host.endsWith('.instagram.com')) {
+    if (
+      path.startsWith('/reel/') ||
+      path.startsWith('/reels/') ||
+      path.startsWith('/p/') ||
+      path.startsWith('/tv/') ||
+      path.startsWith('/stories/')
+    ) {
+      const segs = u.pathname.split('/').filter(Boolean);
+      const isReel = path.startsWith('/reel/') || path.startsWith('/reels/');
+      const title = cleanPageTitle(
+        tab?.title,
+        isReel ? `Instagram Reel ${segs[1] || ''}`.trim() : 'Instagram Media',
+      );
+      out.push({
+        url: rawUrl,
+        type: isReel ? 'REEL' : 'INSTAGRAM',
+        title,
+        referrer: rawUrl,
+        isPageMedia: true,
+        isPlaylist: false,
+        site: 'Instagram',
+      });
+    }
+    return out;
+  }
+
+  if (
+    (host === 'tiktok.com' || host.endsWith('.tiktok.com')) &&
+    (path.includes('/video/') ||
+      path.includes('/photo/') ||
+      host.startsWith('vm.') ||
+      host.startsWith('vt.'))
+  ) {
+    out.push({
+      url: rawUrl,
+      type: 'TIKTOK',
+      title: cleanPageTitle(tab?.title, 'TikTok Video'),
+      referrer: rawUrl,
+      isPageMedia: true,
+      isPlaylist: false,
+      site: 'TikTok',
+    });
+    return out;
+  }
+
+  if (
+    (host === 'x.com' ||
+      host.endsWith('.x.com') ||
+      host === 'twitter.com' ||
+      host.endsWith('.twitter.com')) &&
+    (path.includes('/status/') || path.includes('/i/broadcasts/'))
+  ) {
+    out.push({
+      url: rawUrl,
+      type: 'X VIDEO',
+      title: cleanPageTitle(tab?.title, 'X Video'),
+      referrer: rawUrl,
+      isPageMedia: true,
+      isPlaylist: false,
+      site: 'X',
+    });
+    return out;
+  }
+
+  if (
+    (host === 'twitch.tv' || host.endsWith('.twitch.tv')) &&
+    (path.includes('/videos/') || path.includes('/clip/') || host.startsWith('clips.'))
+  ) {
+    out.push({
+      url: rawUrl,
+      type: 'TWITCH',
+      title: cleanPageTitle(tab?.title, 'Twitch Video'),
+      referrer: rawUrl,
+      isPageMedia: true,
+      isPlaylist: false,
+      site: 'Twitch',
+    });
+    return out;
+  }
+
+  if ((host === 'vimeo.com' || host.endsWith('.vimeo.com')) && /^\/\d+/.test(path)) {
+    out.push({
+      url: rawUrl,
+      type: 'VIMEO',
+      title: cleanPageTitle(tab?.title, 'Vimeo Video'),
+      referrer: rawUrl,
+      isPageMedia: true,
+      isPlaylist: false,
+      site: 'Vimeo',
+    });
+    return out;
+  }
+
+  if ((host === 'reddit.com' || host.endsWith('.reddit.com')) && path.includes('/comments/')) {
+    out.push({
+      url: rawUrl,
+      type: 'REDDIT',
+      title: cleanPageTitle(tab?.title, 'Reddit Video'),
+      referrer: rawUrl,
+      isPageMedia: true,
+      isPlaylist: false,
+      site: 'Reddit',
+    });
+    return out;
+  }
+
+  if (
+    (host === 'facebook.com' || host.endsWith('.facebook.com') || host === 'fb.watch') &&
+    (host === 'fb.watch' ||
+      path.startsWith('/watch') ||
+      path.includes('/reel/') ||
+      path.includes('/videos/') ||
+      path.startsWith('/share/v/') ||
+      path.startsWith('/share/r/'))
+  ) {
+    out.push({
+      url: rawUrl,
+      type: 'FACEBOOK',
+      title: cleanPageTitle(tab?.title, 'Facebook Video'),
+      referrer: rawUrl,
+      isPageMedia: true,
+      isPlaylist: false,
+      site: 'Facebook',
+    });
+    return out;
+  }
+
+  if (
+    (host === 'soundcloud.com' || host.endsWith('.soundcloud.com')) &&
+    path.split('/').filter(Boolean).length >= 2
+  ) {
+    const isSet = path.includes('/sets/');
+    out.push({
+      url: rawUrl,
+      type: isSet ? 'PLAYLIST' : 'AUDIO',
+      title: cleanPageTitle(tab?.title, 'SoundCloud'),
+      referrer: rawUrl,
+      isPageMedia: true,
+      isPlaylist: isSet,
+      site: 'SoundCloud',
+    });
+    return out;
+  }
+
+  if (
+    (host === 'dailymotion.com' || host.endsWith('.dailymotion.com')) &&
+    path.startsWith('/video/')
+  ) {
+    out.push({
+      url: rawUrl,
+      type: 'VIDEO',
+      title: cleanPageTitle(tab?.title, 'Dailymotion Video'),
+      referrer: rawUrl,
+      isPageMedia: true,
+      isPlaylist: false,
+      site: 'Dailymotion',
+    });
+    return out;
+  }
+
+  return out;
 }
 
 async function syncVideoCookiesToBridge(force = false) {
@@ -111,6 +358,8 @@ async function syncVideoCookiesToBridge(force = false) {
       'twitch.tv',
       'vimeo.com',
       'soundcloud.com',
+      'reddit.com',
+      'facebook.com',
     ];
     const matched = all.filter((c) => {
       const dom = String(c.domain || '')
@@ -267,6 +516,14 @@ function ensureContextMenus() {
       },
       () => void chrome.runtime.lastError,
     );
+    chrome.contextMenus.create(
+      {
+        id: 'dandown-download-page-media',
+        title: 'Download page video / playlist with danDown',
+        contexts: ['page'],
+      },
+      () => void chrome.runtime.lastError,
+    );
   });
 }
 
@@ -277,6 +534,20 @@ async function getCookieHeader(url) {
   } catch {
     return '';
   }
+}
+
+async function openVideoDialogInApp(url) {
+  await syncVideoCookiesToBridge(true);
+  const res = await fetch(`${BRIDGE_BASE}/open-video-dialog`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url }),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new Error(data?.message || `danDown bridge returned HTTP ${res.status}`);
+  }
+  return data || { ok: true };
 }
 
 async function sendToDanDown({
@@ -463,6 +734,9 @@ function classifyExtCategory(ext, url) {
   }
   if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'ico'].includes(ext)) {
     return 'Images';
+  }
+  if (detectPageVideoEntries({ url, title: '' }).length > 0) {
+    return 'Video';
   }
   return 'Other';
 }
@@ -717,12 +991,6 @@ async function extractTabLinks(tabId, mode, fallbackText, pageUrl) {
   return normalized;
 }
 
-async function notifyTabContent(tabId, items) {
-  const { floatingButton } = await getSettings();
-  if (!floatingButton) return;
-  chrome.tabs.sendMessage(tabId, { type: 'MEDIA_DETECTED', items }).catch(() => {});
-}
-
 async function updateActionBadge(tabId) {
   if (!actionApi?.setBadgeText) return;
   try {
@@ -733,17 +1001,22 @@ async function updateActionBadge(tabId) {
       return;
     }
 
-    let targetTabId = tabId;
-    if (typeof targetTabId !== 'number' || targetTabId < 0) {
+    let targetTab = null;
+    if (typeof tabId === 'number' && tabId >= 0) {
+      targetTab = await chrome.tabs.get(tabId).catch(() => null);
+    } else {
       const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
-      targetTabId = active?.id;
+      targetTab = active || null;
     }
+    const targetTabId = targetTab?.id;
     if (typeof targetTabId !== 'number' || targetTabId < 0) {
       await actionApi.setBadgeText({ text: '' }).catch(() => {});
       return;
     }
 
-    const count = (tabMedia.get(targetTabId) || []).length;
+    const pageEntries = detectPageVideoEntries(targetTab);
+    const streamCount = pageEntries.length > 0 ? 0 : (tabMedia.get(targetTabId) || []).length;
+    const count = pageEntries.length + streamCount;
     await actionApi
       .setBadgeText({ tabId: targetTabId, text: count > 0 ? String(count) : '' })
       .catch(() => {});
@@ -778,8 +1051,9 @@ async function pushPrefsPatchToBridge(bridgePatch) {
 
 async function recordMedia(tabId, url, type, referrer) {
   if (tabId < 0 || !/^https?:\/\//i.test(url)) return;
+  if (FRAGMENTED_CDN_RE.test(url)) return;
   const settings = await getSettings();
-  if (!settings.floatingButton || isIgnoredByRules(url, referrer, settings)) return;
+  if (isIgnoredByRules(url, referrer, settings)) return;
 
   const list = tabMedia.get(tabId) || [];
   if (list.some((item) => item.url === url)) return;
@@ -788,6 +1062,13 @@ async function recordMedia(tabId, url, type, referrer) {
     .get(tabId)
     .then((tab) => {
       if (isIgnoredByRules(url, tab?.url || referrer, settings)) return;
+      // On supported video sites (YouTube, Instagram, TikTok, etc.), the page URL itself
+      // is captured cleanly via yt-dlp; skip raw fragmented CDN URLs so users never download
+      // unplayable audio-less chunks.
+      if (detectPageVideoEntries(tab).length > 0) {
+        void updateActionBadge(tabId);
+        return;
+      }
       const title = (tab?.title || '').replace(/\s*[|–—-]\s*SoundCloud.*$/i, '').trim();
       const entry = { url, type, title, referrer: tab?.url || referrer, seenAt: Date.now() };
       if (type === 'HLS' || type === 'DASH') {
@@ -797,7 +1078,6 @@ async function recordMedia(tabId, url, type, referrer) {
       }
       if (list.length > 15) list.pop();
       tabMedia.set(tabId, list);
-      notifyTabContent(tabId, list);
       void updateActionBadge(tabId);
     })
     .catch(() => {});
@@ -814,7 +1094,7 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   const defaultsToSet = {};
   if (existing.autoIntercept === undefined) defaultsToSet.autoIntercept = true;
   if (existing.showPopup === undefined) defaultsToSet.showPopup = true;
-  if (existing.floatingButton === undefined) defaultsToSet.floatingButton = true;
+  defaultsToSet.floatingButton = false;
   if (existing.selectionPill === undefined) defaultsToSet.selectionPill = true;
   if (existing.minCaptureMb === undefined) defaultsToSet.minCaptureMb = 0;
   if (Object.keys(defaultsToSet).length > 0) {
@@ -855,8 +1135,17 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   if (changeInfo.status === 'loading') {
     tabMedia.delete(tabId);
     void updateActionBadge(tabId);
-  } else if (changeInfo.status === 'complete' && isVideoSiteUrl(tab?.url)) {
-    void syncVideoCookiesToBridge(false);
+  } else if (changeInfo.url || changeInfo.title) {
+    // Handle SPA navigation (e.g. scrolling Instagram Reels or switching YouTube videos)
+    void updateActionBadge(tabId);
+    if (isVideoSiteUrl(tab?.url)) {
+      void syncVideoCookiesToBridge(false);
+    }
+  } else if (changeInfo.status === 'complete') {
+    void updateActionBadge(tabId);
+    if (isVideoSiteUrl(tab?.url)) {
+      void syncVideoCookiesToBridge(false);
+    }
   }
 });
 
@@ -940,7 +1229,16 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
       const prefs = await getSettings();
       const online = await isBridgeAlive(600);
-      const media = typeof activeTab?.id === 'number' ? tabMedia.get(activeTab.id) || [] : [];
+      const pageEntries = detectPageVideoEntries(activeTab);
+      if (pageEntries.length > 0 && online) {
+        void syncVideoCookiesToBridge(false);
+      }
+      const sniffed = typeof activeTab?.id === 'number' ? tabMedia.get(activeTab.id) || [] : [];
+      const seenUrls = new Set(pageEntries.map((e) => e.url));
+      const media = [
+        ...pageEntries,
+        ...sniffed.filter((s) => !seenUrls.has(s.url) && !FRAGMENTED_CDN_RE.test(s.url)),
+      ];
       return {
         ok: true,
         bridgeOnline: online,
@@ -965,6 +1263,19 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     (async () => {
       const m = msg.item;
       if (!m?.url) return { ok: false };
+      if (m.isPageMedia) {
+        if (m.isPlaylist || msg.mode === 'quality') {
+          await openVideoDialogInApp(m.url);
+          return { ok: true, openedDialog: true };
+        }
+        await syncVideoCookiesToBridge(true);
+        const res = await sendToDanDown({
+          url: m.url,
+          referrer: m.referrer || msg.pageUrl || '',
+          title: m.title || msg.pageTitle || '',
+        });
+        return { ok: true, downloadId: res?.download_id ?? null };
+      }
       const prefs = await getSettings();
       if (prefs.showPopup) {
         await openCapturePopup({
@@ -981,6 +1292,17 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           title: m.title || msg.pageTitle || '',
         });
       }
+      return { ok: true };
+    })()
+      .then(sendResponse)
+      .catch((err) => sendResponse({ ok: false, error: String(err) }));
+    return true;
+  }
+
+  if (msg?.type === 'OPEN_VIDEO_IN_APP') {
+    (async () => {
+      if (!msg.url) return { ok: false };
+      await openVideoDialogInApp(msg.url);
       return { ok: true };
     })()
       .then(sendResponse)
@@ -1249,6 +1571,13 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
         title: inferredName || tab?.title,
       }).catch(() => {});
     }
+    return;
+  }
+
+  if (info.menuItemId === 'dandown-download-page-media') {
+    const pageUrl = tab?.url || info.pageUrl || '';
+    if (!pageUrl || !/^https?:\/\//i.test(pageUrl)) return;
+    await openVideoDialogInApp(pageUrl).catch(() => {});
     return;
   }
 

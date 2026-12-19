@@ -179,6 +179,7 @@ impl super::DownloadsManager {
         };
 
         let resolved_name = File::get_file_name(&file_path)?;
+        File::touch_download_ancestors(&file_path).await;
         Ok((file_path, resolved_name))
     }
 
@@ -237,6 +238,25 @@ impl super::DownloadsManager {
         url: String,
         options: DownloadOptions,
     ) -> Result<i64, String> {
+        // Automatically route supported video/social pages (YouTube, Instagram Reels,
+        // TikTok, X, Twitch, Vimeo, Reddit, etc.) through yt-dlp so batch lists and
+        // extension captures never save broken HTML pages via aria2/HTTP.
+        if crate::ytdlp::is_supported_video_site_url(&url) {
+            return crate::ytdlp::start_ytdlp_download_with_pause(
+                url,
+                "auto".to_string(),
+                options.file_name,
+                options.file_path,
+                None,
+                Some("auto".to_string()),
+                None,
+                None,
+                None,
+                false,
+            )
+            .await;
+        }
+
         let lower_url = url.trim().to_ascii_lowercase();
         let is_stream_playlist = crate::worker::hls::is_hls_source(&url, "");
         let is_aria2_only_scheme = lower_url.starts_with("magnet:")
@@ -508,6 +528,45 @@ impl super::DownloadsManager {
             if trimmed.is_empty() {
                 continue;
             }
+            // If a playlist URL (e.g. YouTube playlist) appears inside a batch list,
+            // expand its videos and queue each one through yt-dlp cleanly.
+            if crate::ytdlp::is_playlist_url(&trimmed) {
+                match crate::ytdlp::probe_playlist(
+                    trimmed.clone(),
+                    None,
+                    Some("auto".to_string()),
+                    None,
+                )
+                .await
+                {
+                    Ok(playlist) => {
+                        for entry in playlist.entries {
+                            match crate::ytdlp::start_ytdlp_download_with_pause(
+                                entry.url.clone(),
+                                "auto".to_string(),
+                                Some(entry.title),
+                                options.file_path.clone(),
+                                None,
+                                Some("auto".to_string()),
+                                None,
+                                None,
+                                None,
+                                false,
+                            )
+                            .await
+                            {
+                                Ok(_) => added += 1,
+                                Err(err) => failed.push(format!("{}: {err}", entry.url)),
+                            }
+                        }
+                        continue;
+                    }
+                    Err(err) => {
+                        failed.push(format!("{trimmed}: {err}"));
+                        continue;
+                    }
+                }
+            }
             match Self::add_new_download(trimmed.clone(), options.clone()).await {
                 Ok(()) => added += 1,
                 Err(err) => failed.push(format!("{trimmed}: {err}")),
@@ -596,6 +655,9 @@ impl super::DownloadsManager {
         .await?;
 
         let download = DownloadRepository::find(download_id).await?;
+        if matches!(status, DownloadStatus::Completed) {
+            File::touch_download_ancestors(&download.file_path).await;
+        }
         Emitter::emit_event("download_item", &download);
 
         if matches!(status, DownloadStatus::Completed) {

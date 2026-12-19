@@ -8,7 +8,7 @@ use std::{
     time::Duration,
 };
 
-use dashmap::DashMap;
+use dashmap::{DashMap, DashSet};
 use log::{debug, warn};
 use once_cell::sync::Lazy;
 use serde::Serialize;
@@ -63,7 +63,15 @@ static SIDECAR_CLIENT: Lazy<Mutex<Option<Aria2Client>>> = Lazy::new(|| Mutex::ne
 static ACTIVE_GIDS: Lazy<DashMap<i64, String>> = Lazy::new(DashMap::new);
 static KNOWN_TOTALS: Lazy<DashMap<i64, u64>> = Lazy::new(DashMap::new);
 static LIVE_PROGRESS: Lazy<DashMap<i64, LiveProgress>> = Lazy::new(DashMap::new);
+static IN_FLIGHT_OPS: Lazy<DashSet<i64>> = Lazy::new(DashSet::new);
 static POLLER_RUNNING: AtomicBool = AtomicBool::new(false);
+
+struct OpGuard(i64);
+impl Drop for OpGuard {
+    fn drop(&mut self) {
+        IN_FLIGHT_OPS.remove(&self.0);
+    }
+}
 
 pub fn get_live_progress(download_id: i64) -> Option<LiveProgress> {
     LIVE_PROGRESS.get(&download_id).map(|v| *v)
@@ -263,7 +271,7 @@ async fn ensure_daemon(custom_path: Option<&str>) -> Result<Aria2Client, String>
         &format!("--rpc-listen-port={ARIA2_RPC_PORT}"),
         &format!("--rpc-secret={secret}"),
         "--continue=true",
-        "--auto-file-renaming=true",
+        "--auto-file-renaming=false",
         "--allow-overwrite=false",
         "--file-allocation=none",
         "--max-concurrent-downloads=16",
@@ -350,9 +358,11 @@ pub fn to_rpc_options(
     let mut extra = serde_json::Map::new();
     extra.insert("min-split-size".into(), "1M".into());
     extra.insert("continue".into(), "true".into());
+    // danDown resolves unique target paths up front via `resolve_target_path`;
+    // disabling aria2 auto-renaming prevents duplicate `.1.ext` copies on resume.
+    extra.insert("auto-file-renaming".into(), "false".into());
     if crate::bridge::current_app_defaults().duplicate_policy == "overwrite" {
         extra.insert("allow-overwrite".into(), "true".into());
-        extra.insert("auto-file-renaming".into(), "false".into());
     }
     if let Some(limit) = options.speed_limit.filter(|l| *l > 0) {
         extra.insert("max-download-limit".into(), limit.to_string().into());
@@ -525,6 +535,14 @@ pub fn infer_name_from_uri(url: &str) -> (String, String) {
 }
 
 pub async fn start_download(download_id: i64, options: &DownloadOptions) -> Result<(), String> {
+    start_download_inner(download_id, options, false).await
+}
+
+async fn start_download_inner(
+    download_id: i64,
+    options: &DownloadOptions,
+    force_fresh_overwrite: bool,
+) -> Result<(), String> {
     let download = DownloadRepository::find(download_id)
         .await
         .map_err(|e| e.to_string())?;
@@ -545,7 +563,15 @@ pub async fn start_download(download_id: i64, options: &DownloadOptions) -> Resu
     let out_name = (!download.url.to_ascii_lowercase().starts_with("magnet:"))
         .then_some(download.file_name.as_str());
 
-    let rpc_opts = to_rpc_options(&dir, out_name, options);
+    let mut rpc_opts = to_rpc_options(&dir, out_name, options);
+    if force_fresh_overwrite {
+        rpc_opts.extra.insert("allow-overwrite".into(), "true".into());
+        rpc_opts.extra.insert("continue".into(), "false".into());
+        rpc_opts
+            .extra
+            .insert("auto-file-renaming".into(), "false".into());
+    }
+
     let gid = client
         .add_uri(vec![download.url], Some(rpc_opts))
         .await
@@ -556,37 +582,113 @@ pub async fn start_download(download_id: i64, options: &DownloadOptions) -> Resu
         .map_err(|e| e.to_string())?;
     ACTIVE_GIDS.insert(download_id, gid);
 
+    File::touch_download_ancestors(&download.file_path).await;
     set_download_status(download_id, "downloading", None).await?;
     ensure_poller();
     Ok(())
 }
 
 pub async fn pause_download(download_id: i64) -> Result<(), String> {
+    if !IN_FLIGHT_OPS.insert(download_id) {
+        return Ok(());
+    }
+    let _guard = OpGuard(download_id);
+
+    ACTIVE_GIDS.remove(&download_id);
     if let Some(gid) = resolve_gid(download_id).await {
         if let Some(client) = active_client().await {
-            let _ = client.force_pause(gid).await;
+            let _ = client.force_pause(gid.clone()).await;
+            if let Ok(task) = client.tell_status(gid).await {
+                persist_chunk_progress(download_id, task.completed_length as i64).await;
+            }
+            let _ = client.save_session().await;
         }
     }
 
-    ACTIVE_GIDS.remove(&download_id);
     set_download_status(download_id, "paused", None).await
 }
 
 pub async fn resume_download(download_id: i64) -> Result<(), String> {
+    if !IN_FLIGHT_OPS.insert(download_id) {
+        return Ok(());
+    }
+    let _guard = OpGuard(download_id);
+
     let download = DownloadRepository::find(download_id)
         .await
         .map_err(|e| e.to_string())?;
+
+    let target_path = Path::new(&download.file_path);
+    let control_path = PathBuf::from(format!("{}.aria2", download.file_path));
+
+    // Never duplicate or overwrite a file that has already finished cleanly.
+    if download.status == "completed" && target_path.is_file() && !control_path.exists() {
+        Emitter::emit_event("download_item", &download);
+        return Ok(());
+    }
 
     let existing_gid = resolve_gid(download_id).await;
     let client = ensure_daemon(None).await?;
 
     if let Some(gid) = existing_gid {
-        if client.unpause(gid.clone()).await.is_ok() {
-            ACTIVE_GIDS.insert(download_id, gid);
-            set_download_status(download_id, "downloading", Some(String::new())).await?;
-            ensure_poller();
-            return Ok(());
+        if let Ok(task) = client.tell_status(gid.clone()).await {
+            match task.status.as_str() {
+                "active" | "waiting" => {
+                    ACTIVE_GIDS.insert(download_id, gid);
+                    set_download_status(download_id, "downloading", Some(String::new())).await?;
+                    ensure_poller();
+                    return Ok(());
+                }
+                "complete" => {
+                    ACTIVE_GIDS.remove(&download_id);
+                    KNOWN_TOTALS.remove(&download_id);
+                    LIVE_PROGRESS.remove(&download_id);
+                    let final_bytes = task.total_length.max(task.completed_length) as i64;
+                    persist_chunk_progress(download_id, final_bytes).await;
+                    let _ = DownloadRepository::update(
+                        download_id,
+                        UpdateDownload {
+                            status: Some("completed".to_string()),
+                            total_bytes: (final_bytes > 0).then_some(final_bytes),
+                            error_message: Some(String::new()),
+                            ..Default::default()
+                        },
+                    )
+                    .await;
+                    File::touch_download_ancestors(&download.file_path).await;
+                    if let Ok(updated) = DownloadRepository::find(download_id).await {
+                        Emitter::emit_event("download_item", &updated);
+                    }
+                    return Ok(());
+                }
+                "paused" => {
+                    if client.unpause(gid.clone()).await.is_ok() {
+                        ACTIVE_GIDS.insert(download_id, gid);
+                        set_download_status(download_id, "downloading", Some(String::new()))
+                            .await?;
+                        ensure_poller();
+                        return Ok(());
+                    }
+                    // Unpause failed — cleanly release old GID before recreating task.
+                    let _ = client.force_remove(gid.clone()).await;
+                    let _ = client.remove_download_result(gid).await;
+                }
+                _ => {
+                    // Clean up errored/removed GID so it releases file locks before re-adding.
+                    let _ = client.force_remove(gid.clone()).await;
+                    let _ = client.remove_download_result(gid).await;
+                }
+            }
         }
+    }
+
+    // If an incomplete file exists on disk WITHOUT its `.aria2` control file, it is an
+    // orphaned/corrupted partial file. Remove it cleanly and overwrite in place rather than
+    // letting aria2 create a duplicate `.1.ext` copy alongside a corrupted original.
+    let mut force_fresh_overwrite = false;
+    if target_path.exists() && !control_path.exists() {
+        let _ = tokio::fs::remove_file(target_path).await;
+        force_fresh_overwrite = true;
     }
 
     let options = DownloadOptions {
@@ -609,11 +711,16 @@ pub async fn resume_download(download_id: i64) -> Result<(), String> {
         aria2_path: None,
     };
 
-    start_download(download_id, &options).await
+    start_download_inner(download_id, &options, force_fresh_overwrite).await
 }
 
 pub async fn remove_download(download_id: i64, remove_file: bool) -> Result<(), String> {
     if let Some((_, gid)) = ACTIVE_GIDS.remove(&download_id) {
+        if let Some(client) = active_client().await {
+            let _ = client.force_remove(gid.clone()).await;
+            let _ = client.remove_download_result(gid).await;
+        }
+    } else if let Some(gid) = resolve_gid(download_id).await {
         if let Some(client) = active_client().await {
             let _ = client.force_remove(gid.clone()).await;
             let _ = client.remove_download_result(gid).await;
@@ -625,6 +732,8 @@ pub async fn remove_download(download_id: i64, remove_file: bool) -> Result<(), 
         .map_err(|e| e.to_string())?;
     if remove_file {
         let _ = File::remove_file(&file_path);
+        let control_path = format!("{file_path}.aria2");
+        let _ = File::remove_file(&control_path);
     }
     Emitter::emit_event("download_removed", download_id);
     Ok(())
@@ -792,6 +901,7 @@ async fn poll_single(client: &Aria2Client, download_id: i64, gid: &str) -> Resul
             .await;
 
             if let Ok(download) = DownloadRepository::find(download_id).await {
+                File::touch_download_ancestors(&download.file_path).await;
                 Emitter::emit_event("download_item", &download);
                 Emitter::emit_notification("Download Completed", download.file_name);
             }
@@ -896,6 +1006,10 @@ mod tests {
         assert_eq!(
             map.get("all-proxy").and_then(|v| v.as_str()),
             Some("http://alice:pw@127.0.0.1:8080")
+        );
+        assert_eq!(
+            map.get("auto-file-renaming").and_then(|v| v.as_str()),
+            Some("false")
         );
     }
 

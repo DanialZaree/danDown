@@ -11,7 +11,7 @@ use crate::{
     manager::{BatchResult, DownloadOptions, DownloadsManager},
     models::{Download, DownloadChunk},
     repository::{chunk::ChunkRepository, download::DownloadRepository, engine::EngineRepository},
-    ytdlp::{self, VideoProbeInfo, YtdlpStatusInfo},
+    ytdlp::{self, PlaylistProbeInfo, VideoProbeInfo, YtdlpStatusInfo},
 };
 
 #[derive(Debug, Serialize)]
@@ -727,6 +727,17 @@ pub async fn probe_video_formats(
 }
 
 #[tauri::command]
+pub async fn probe_video_playlist(
+    url: String,
+    custom_path: Option<String>,
+    cookies_browser: Option<String>,
+    cookies_file: Option<String>,
+) -> Result<PlaylistProbeInfo, String> {
+    ytdlp::probe_playlist(url, custom_path, cookies_browser, cookies_file).await
+}
+
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
 pub async fn download_video_with_ytdlp(
     url: String,
     format_id: String,
@@ -737,8 +748,9 @@ pub async fn download_video_with_ytdlp(
     cookies_file: Option<String>,
     extractor_args: Option<String>,
     estimated_size: Option<u64>,
+    start_paused: Option<bool>,
 ) -> Result<i64, String> {
-    ytdlp::start_ytdlp_download(
+    ytdlp::start_ytdlp_download_with_pause(
         url,
         format_id,
         title,
@@ -748,6 +760,7 @@ pub async fn download_video_with_ytdlp(
         cookies_file,
         extractor_args,
         estimated_size,
+        start_paused.unwrap_or(false),
     )
     .await
 }

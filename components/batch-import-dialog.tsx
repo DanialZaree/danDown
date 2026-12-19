@@ -40,7 +40,12 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { extractUrlsFromText, getAppSettings } from '@/lib/app-settings';
+import {
+  extractUrlsFromText,
+  getAppSettings,
+  isPurePlaylistUrl,
+  isSupportedVideoSiteUrl,
+} from '@/lib/app-settings';
 import {
   assignDownloadsToQueue,
   createQueue,
@@ -98,6 +103,7 @@ export function BatchImportDialog({
   const [searchQuery, setSearchQuery] = useState('');
   const [lastClickedIdx, setLastClickedIdx] = useState(-1);
   const [saveDir, setSaveDir] = useState('');
+  const [videoFormatId, setVideoFormatId] = useState('auto');
   const [targetQueueId, setTargetQueueId] = useState<string>('none');
   const [creatingQueue, setCreatingQueue] = useState(false);
   const [newQueueName, setNewQueueName] = useState('');
@@ -197,6 +203,11 @@ export function BatchImportDialog({
   const selectedCount = useMemo(
     () => parsedItems.filter((it) => selectedUrls.has(it.url)).length,
     [parsedItems, selectedUrls],
+  );
+
+  const hasVideoSiteItems = useMemo(
+    () => parsedItems.some((it) => isSupportedVideoSiteUrl(it.url)),
+    [parsedItems],
   );
 
   const visibleSelectedCount = useMemo(
@@ -312,8 +323,74 @@ export function BatchImportDialog({
     const failed: string[] = [];
 
     try {
-      let bridgeAvailable = true;
-      for (const item of chosen) {
+      const videoItems = chosen.filter((it) => isSupportedVideoSiteUrl(it.url));
+      const directItems = chosen.filter((it) => !isSupportedVideoSiteUrl(it.url));
+
+      // Route video-site URLs & playlists cleanly through yt-dlp so every video is playable MP4
+      for (const item of videoItems) {
+        if (isPurePlaylistUrl(item.url)) {
+          try {
+            const pl = await invoke<{
+              entries: Array<{ title: string; url: string }>;
+              resolved_cookies_source?: string | null;
+            }>('probe_video_playlist', {
+              url: item.url,
+              customPath: defaults.ytdlpPath || null,
+              cookiesBrowser: defaults.ytdlpCookiesBrowser || 'auto',
+              cookiesFile:
+                defaults.ytdlpCookiesBrowser === 'file' ? defaults.ytdlpCookiesFile || null : null,
+            });
+            for (let i = 0; i < pl.entries.length; i += 1) {
+              const entry = pl.entries[i];
+              try {
+                const id = await invoke<number>('download_video_with_ytdlp', {
+                  url: entry.url,
+                  formatId: videoFormatId,
+                  title: `${String(i + 1).padStart(2, '0')} - ${entry.title}`,
+                  saveDir: dir || null,
+                  customPath: defaults.ytdlpPath || null,
+                  cookiesBrowser: defaults.ytdlpCookiesBrowser || 'auto',
+                  cookiesFile:
+                    defaults.ytdlpCookiesBrowser === 'file'
+                      ? defaults.ytdlpCookiesFile || null
+                      : null,
+                  extractorArgs: null,
+                  estimatedSize: null,
+                  startPaused,
+                });
+                if (typeof id === 'number') createdIds.push(id);
+              } catch (err) {
+                failed.push(`${entry.title}: ${String(err)}`);
+              }
+            }
+          } catch (err) {
+            failed.push(`${item.filename}: ${String(err)}`);
+          }
+          continue;
+        }
+
+        try {
+          const id = await invoke<number>('download_video_with_ytdlp', {
+            url: item.url,
+            formatId: videoFormatId,
+            title: null,
+            saveDir: dir || null,
+            customPath: defaults.ytdlpPath || null,
+            cookiesBrowser: defaults.ytdlpCookiesBrowser || 'auto',
+            cookiesFile:
+              defaults.ytdlpCookiesBrowser === 'file' ? defaults.ytdlpCookiesFile || null : null,
+            extractorArgs: null,
+            estimatedSize: null,
+            startPaused,
+          });
+          if (typeof id === 'number') createdIds.push(id);
+        } catch (err) {
+          failed.push(`${item.filename}: ${String(err)}`);
+        }
+      }
+
+      let bridgeAvailable = directItems.length > 0;
+      for (const item of directItems) {
         try {
           const res = await fetch('http://127.0.0.1:17890/download', {
             method: 'POST',
@@ -343,12 +420,12 @@ export function BatchImportDialog({
         }
       }
 
-      if (!bridgeAvailable) {
+      if (directItems.length > 0 && !bridgeAvailable) {
         const beforeList = await invoke<DownloadType[]>('get_download_list').catch(() => []);
         const beforeIds = new Set(beforeList.map((d) => d.id));
 
         const result = await invoke<BatchResult>('add_batch_downloads', {
-          urls: chosen.map((c) => c.url),
+          urls: directItems.map((c) => c.url),
           options: {
             chunk_count: defaults.chunkCount,
             max_retries: defaults.maxRetries,
@@ -534,6 +611,32 @@ export function BatchImportDialog({
                 )}
               </div>
             </div>
+
+            {hasVideoSiteItems && (
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5">
+                <span className="text-muted-foreground text-[11.5px]">
+                  Video links will be downloaded &amp; merged as playable MP4 via yt-dlp
+                </span>
+                <Select value={videoFormatId} onValueChange={setVideoFormatId}>
+                  <SelectTrigger className="!h-7 w-40 shrink-0 text-[11.5px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="auto">Best MP4 (Auto)</SelectItem>
+                    <SelectItem value="bv*[height<=1080]+ba[ext=m4a]/bv*[height<=1080]+ba/b[height<=1080][ext=mp4]/b">
+                      1080p Full HD
+                    </SelectItem>
+                    <SelectItem value="bv*[height<=720]+ba[ext=m4a]/bv*[height<=720]+ba/b[height<=720][ext=mp4]/b">
+                      720p HD
+                    </SelectItem>
+                    <SelectItem value="bv*[height<=480]+ba[ext=m4a]/bv*[height<=480]+ba/b[height<=480][ext=mp4]/b">
+                      480p SD
+                    </SelectItem>
+                    <SelectItem value="ba/b">Audio Only (M4A)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
 
             <div className="grid grid-cols-2 gap-2">
               <div className="flex items-center gap-1.5">

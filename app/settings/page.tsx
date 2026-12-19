@@ -987,17 +987,6 @@ export default function SettingsPage() {
           </SettingRow>
 
           <SettingRow
-            title="Floating video & audio button"
-            description="Show capture pill when media streams play on a tab"
-          >
-            <Switch
-              id="ext-floating-button"
-              checked={settings.extFloatingButton}
-              onCheckedChange={(checked) => updateSettings({ extFloatingButton: checked })}
-            />
-          </SettingRow>
-
-          <SettingRow
             title="Minimum intercept size"
             description="Ignore smaller browser downloads (0 MB captures all sizes)"
           >

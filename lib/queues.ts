@@ -1,6 +1,10 @@
 'use client';
 
-import type { PostDownloadAction } from './app-settings';
+import {
+  isPurePlaylistUrl,
+  isSupportedVideoSiteUrl,
+  type PostDownloadAction,
+} from './app-settings';
 
 export interface DownloadQueue {
   id: string;
@@ -278,6 +282,39 @@ export function parseUrlItem(rawUrl: string): ParsedUrlItem {
   const single = filename.match(/\.([a-z0-9]{1,10})$/i);
   const ext = compound ? compound[1].toLowerCase() : single ? single[1].toLowerCase() : '';
   const normalizedExt = ext === 'app.tar.gz' ? 'tar.gz' : ext;
+
+  if (isSupportedVideoSiteUrl(url)) {
+    let videoLabel = filename || url;
+    try {
+      const u = new URL(url);
+      const h = u.hostname.toLowerCase();
+      if (isPurePlaylistUrl(url)) {
+        const listId = u.searchParams.get('list');
+        videoLabel = listId ? `YouTube Playlist (${listId.slice(0, 14)})` : 'Video Playlist';
+      } else if (h.includes('youtube.com') || h === 'youtu.be') {
+        const vid = u.searchParams.get('v') || u.pathname.split('/').filter(Boolean).pop();
+        videoLabel = vid ? `YouTube Video (${vid})` : 'YouTube Video';
+      } else if (h.includes('instagram.com')) {
+        const segs = u.pathname.split('/').filter(Boolean);
+        videoLabel = segs[1] ? `Instagram Reel (${segs[1]})` : 'Instagram Video';
+      } else if (h.includes('tiktok.com')) {
+        const segs = u.pathname.split('/').filter(Boolean);
+        videoLabel = segs.length > 0 ? `TikTok (${segs[segs.length - 1]})` : 'TikTok Video';
+      } else if (h.includes('x.com') || h.includes('twitter.com')) {
+        videoLabel = `X / Twitter Video (${filename || 'post'})`;
+      }
+    } catch {
+      // keep fallback
+    }
+    return {
+      url,
+      filename: videoLabel,
+      ext: 'mp4',
+      normalizedExt: 'mp4',
+      category: 'Video',
+      host,
+    };
+  }
 
   return {
     url,

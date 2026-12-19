@@ -65,7 +65,7 @@ export const PRESET_CONFIGS: Record<
 };
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
-  schemaVersion: 3,
+  schemaVersion: 4,
   preset: 'default',
   defaultEngine: 'aria2',
   aria2Path: '',
@@ -85,7 +85,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   autoCheckUpdates: true,
   extAutoIntercept: true,
   extShowPopup: true,
-  extFloatingButton: true,
+  extFloatingButton: false,
   extSelectionPill: true,
   extMinCaptureMb: 0,
   extIgnoredDomains: '',
@@ -119,9 +119,12 @@ export function getAppSettings(): AppSettings {
       ),
     };
 
-    if (parsed.schemaVersion === undefined || parsed.schemaVersion < 3) {
-      merged.schemaVersion = 3;
-      merged.autoCategorizeFolders = true;
+    if (parsed.schemaVersion === undefined || parsed.schemaVersion < 4) {
+      merged.schemaVersion = 4;
+      merged.extFloatingButton = false;
+      if (parsed.schemaVersion === undefined || parsed.schemaVersion < 3) {
+        merged.autoCategorizeFolders = true;
+      }
       if (parsed.schemaVersion === undefined || parsed.schemaVersion < 2) {
         merged.maxConcurrentDownloads = 16;
         merged.extMinCaptureMb = 0;
@@ -306,29 +309,136 @@ export function isSupportedVideoSiteUrl(rawUrl: string): boolean {
     if (!['http:', 'https:'].includes(u.protocol)) return false;
     const host = u.hostname.toLowerCase();
     const path = u.pathname.toLowerCase();
+
     if (
-      host.includes('youtube.com') &&
-      (path.startsWith('/watch') || path.startsWith('/shorts/'))
+      /\.(mp4|mkv|webm|mov|avi|mp3|m4a|flac|wav|ogg|m3u8|mpd|zip|rar|7z|tar|gz|iso|exe|msi|dmg|deb|rpm|pdf|png|jpe?g|webp|gif)$/i.test(
+        path,
+      )
+    ) {
+      return false;
+    }
+
+    if (
+      (host === 'youtube.com' || host.endsWith('.youtube.com')) &&
+      (path.startsWith('/watch') ||
+        path.startsWith('/shorts/') ||
+        path.startsWith('/live/') ||
+        path.startsWith('/playlist') ||
+        path.startsWith('/embed/'))
     ) {
       return true;
     }
     if (host === 'youtu.be' && path.length > 1) return true;
-    if (host.includes('vimeo.com') && /^\/\d+/.test(path)) return true;
-    if (host.includes('twitch.tv') && (path.includes('/videos/') || path.includes('/clip/'))) {
-      return true;
-    }
+    if ((host === 'vimeo.com' || host.endsWith('.vimeo.com')) && /^\/\d+/.test(path)) return true;
     if (
-      (host === 'x.com' || host.endsWith('.x.com') || host.includes('twitter.com')) &&
-      path.includes('/status/')
+      (host === 'twitch.tv' || host.endsWith('.twitch.tv')) &&
+      (path.includes('/videos/') || path.includes('/clip/') || host.startsWith('clips.'))
     ) {
       return true;
     }
-    if (host.includes('instagram.com') && (path.startsWith('/reel/') || path.startsWith('/p/'))) {
+    if (
+      (host === 'x.com' ||
+        host.endsWith('.x.com') ||
+        host === 'twitter.com' ||
+        host.endsWith('.twitter.com')) &&
+      (path.includes('/status/') || path.includes('/i/broadcasts/'))
+    ) {
       return true;
     }
-    if (host.includes('tiktok.com') && path.includes('/video/')) return true;
-    if (host.includes('dailymotion.com') && path.startsWith('/video/')) return true;
-    if (host.includes('soundcloud.com') && path.split('/').filter(Boolean).length >= 2) {
+    if (
+      (host === 'instagram.com' || host.endsWith('.instagram.com')) &&
+      (path.startsWith('/reel/') ||
+        path.startsWith('/reels/') ||
+        path.startsWith('/p/') ||
+        path.startsWith('/tv/') ||
+        path.startsWith('/stories/'))
+    ) {
+      return true;
+    }
+    if (
+      (host === 'tiktok.com' || host.endsWith('.tiktok.com')) &&
+      (path.includes('/video/') ||
+        path.includes('/photo/') ||
+        host.startsWith('vm.') ||
+        host.startsWith('vt.'))
+    ) {
+      return true;
+    }
+    if (
+      (host === 'reddit.com' || host.endsWith('.reddit.com') || host === 'v.redd.it') &&
+      (host === 'v.redd.it' || path.includes('/comments/'))
+    ) {
+      return true;
+    }
+    if (
+      (host === 'facebook.com' || host.endsWith('.facebook.com') || host === 'fb.watch') &&
+      (host === 'fb.watch' ||
+        path.startsWith('/watch') ||
+        path.includes('/reel/') ||
+        path.includes('/videos/') ||
+        path.startsWith('/share/v/') ||
+        path.startsWith('/share/r/'))
+    ) {
+      return true;
+    }
+    if (
+      (host === 'dailymotion.com' || host.endsWith('.dailymotion.com') || host === 'dai.ly') &&
+      (host === 'dai.ly' || path.startsWith('/video/'))
+    ) {
+      return true;
+    }
+    if (
+      (host === 'soundcloud.com' || host.endsWith('.soundcloud.com')) &&
+      path.split('/').filter(Boolean).length >= 2
+    ) {
+      return true;
+    }
+    if ((host === 'rumble.com' || host.endsWith('.rumble.com')) && path.startsWith('/v')) {
+      return true;
+    }
+    if ((host === 'bilibili.com' || host.endsWith('.bilibili.com')) && path.startsWith('/video/')) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+export function isVideoPlaylistUrl(rawUrl: string): boolean {
+  try {
+    const u = new URL(rawUrl.trim());
+    const host = u.hostname.toLowerCase();
+    const path = u.pathname.toLowerCase();
+    if (host === 'youtube.com' || host.endsWith('.youtube.com') || host === 'youtu.be') {
+      if (path.startsWith('/playlist')) return true;
+      const list = u.searchParams.get('list')?.trim();
+      return Boolean(list);
+    }
+    if (
+      (host === 'soundcloud.com' || host.endsWith('.soundcloud.com')) &&
+      path.includes('/sets/')
+    ) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+export function isPurePlaylistUrl(rawUrl: string): boolean {
+  try {
+    const u = new URL(rawUrl.trim());
+    const host = u.hostname.toLowerCase();
+    const path = u.pathname.toLowerCase();
+    if ((host === 'youtube.com' || host.endsWith('.youtube.com')) && path.startsWith('/playlist')) {
+      return true;
+    }
+    if (
+      (host === 'soundcloud.com' || host.endsWith('.soundcloud.com')) &&
+      path.includes('/sets/')
+    ) {
       return true;
     }
     return false;

@@ -64,4 +64,93 @@ impl super::File {
 
         Err("cannot available filename".to_string())
     }
+
+    /// Bumps the `Date Modified` timestamp on the `danDown` root folder (and any
+    /// intermediate category/playlist subfolder) so `danDown` jumps to the top of
+    /// `Downloads` in Windows Explorer / macOS Finder / Linux file managers whenever
+    /// a download starts or finishes inside a subfolder like `danDown/video`.
+    pub async fn touch_download_ancestors(target_file_path: &str) {
+        let cleaned = target_file_path.trim_start_matches(r"\\?\").to_string();
+        let default_dir = crate::bridge::current_app_defaults()
+            .default_download_dir
+            .map(|d| d.trim().trim_matches('"').trim_start_matches(r"\\?\").to_string())
+            .filter(|s| !s.is_empty());
+
+        let _ = tokio::task::spawn_blocking(move || {
+            let file_path = Path::new(&cleaned);
+            let Some(mut cur) = file_path.parent() else {
+                return;
+            };
+
+            let default_dir_path = default_dir.as_deref().map(Path::new);
+            let mut dirs_to_touch: Vec<std::path::PathBuf> = Vec::new();
+
+            for depth in 0..4 {
+                if !cur.is_dir() {
+                    break;
+                }
+                let is_dandown_root = cur
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .is_some_and(|n| n.eq_ignore_ascii_case("dandown"));
+                let is_default_root = default_dir_path.is_some_and(|d| d == cur);
+
+                if depth == 0 || is_dandown_root || is_default_root {
+                    dirs_to_touch.push(cur.to_path_buf());
+                } else {
+                    // Intermediate folder (e.g. category folder under playlist subfolder)
+                    dirs_to_touch.push(cur.to_path_buf());
+                }
+
+                if is_dandown_root || is_default_root {
+                    break;
+                }
+
+                match cur.parent() {
+                    Some(parent) => cur = parent,
+                    None => break,
+                }
+            }
+
+            // Only touch ancestors if we actually found `danDown` or the configured
+            // default download directory (never bump arbitrary unrelated parent folders
+            // like `C:\Users\name` if the user saved to a custom folder).
+            let matched_root = dirs_to_touch.last().is_some_and(|last| {
+                last.file_name()
+                    .and_then(|n| n.to_str())
+                    .is_some_and(|n| n.eq_ignore_ascii_case("dandown"))
+                    || default_dir_path.is_some_and(|d| d == last.as_path())
+            });
+
+            if !matched_root {
+                // Still touch immediate parent if user picked a custom save dir.
+                if let Some(first) = dirs_to_touch.first() {
+                    touch_directory_mtime(first);
+                }
+                return;
+            }
+
+            for dir in dirs_to_touch {
+                touch_directory_mtime(&dir);
+            }
+        })
+        .await;
+    }
+}
+
+fn touch_directory_mtime(dir: &Path) {
+    let probe_name = format!(
+        ".dandown_touch_{}_{:08x}",
+        std::process::id(),
+        fastrand::u32(..)
+    );
+    let probe_path = dir.join(probe_name);
+    if std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&probe_path)
+        .is_ok()
+    {
+        let _ = std::fs::remove_file(&probe_path);
+    }
 }

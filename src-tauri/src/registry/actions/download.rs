@@ -55,9 +55,17 @@ impl DownloadActions for Registry {
     }
 
     async fn new_download(download_id: i64) -> anyhow::Result<()> {
+        if Self::get_state().workers.contains_key(&download_id) {
+            return Ok(());
+        }
+
         let pending_queue = Arc::clone(&Self::get_state().pending_queue);
-        let mut pending_queue = pending_queue.lock().await;
-        pending_queue.push_back(download_id);
+        {
+            let mut pending_queue = pending_queue.lock().await;
+            if !pending_queue.contains(&download_id) {
+                pending_queue.push_back(download_id);
+            }
+        }
 
         let download = DownloadRepository::find(download_id).await?;
         Emitter::emit_event("download_item", download);
@@ -82,6 +90,15 @@ impl DownloadActions for Registry {
     }
 
     async fn resume_download(download_id: i64) -> anyhow::Result<()> {
+        if let Ok(download) = DownloadRepository::find(download_id).await {
+            if download.status == "completed"
+                && std::path::Path::new(&download.file_path).is_file()
+                && !std::path::Path::new(&format!("{}.aria2", download.file_path)).exists()
+            {
+                Emitter::emit_event("download_item", download);
+                return Ok(());
+            }
+        }
         if crate::ytdlp::is_ytdlp_download(download_id).await {
             return crate::ytdlp::resume_ytdlp_download(download_id)
                 .await
@@ -93,6 +110,9 @@ impl DownloadActions for Registry {
                 .await
                 .map_err(anyhow::Error::msg)
         } else {
+            if Self::get_state().workers.contains_key(&download_id) {
+                return Ok(());
+            }
             dispatch!(registry, NewDownload, (download_id))
         }
     }

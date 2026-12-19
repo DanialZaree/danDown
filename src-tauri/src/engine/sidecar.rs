@@ -139,12 +139,6 @@ pub async fn start_sidecar(app: &AppHandle) -> Result<Arc<EngineState>, EngineEr
     let session_path = ensure_session_file(app)?;
     let session_str = session_path.to_string_lossy().into_owned();
 
-    let file_allocation = if cfg!(target_os = "windows") {
-        "trunc"
-    } else {
-        "falloc"
-    };
-
     let args = vec![
         "--enable-rpc=true".to_string(),
         "--rpc-listen-all=false".to_string(),
@@ -159,7 +153,8 @@ pub async fn start_sidecar(app: &AppHandle) -> Result<Arc<EngineState>, EngineEr
         "--max-concurrent-downloads=16".to_string(),
         "--disk-cache=16M".to_string(),
         "--continue=true".to_string(),
-        format!("--file-allocation={file_allocation}"),
+        "--auto-file-renaming=false".to_string(),
+        "--file-allocation=none".to_string(),
     ];
 
     let sidecar_cmd = app
