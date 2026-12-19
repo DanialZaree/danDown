@@ -97,7 +97,7 @@ export default function SettingsPage() {
   const [globalMaxConcurrent, setGlobalMaxConcurrent] = useState('16');
   const [globalSpeedLimitMb, setGlobalSpeedLimitMb] = useState('');
 
-  const [currentVersion, setCurrentVersion] = useState('0.3.0');
+  const [currentVersion, setCurrentVersion] = useState('0.4.0');
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
   const [checkingUpdates, setCheckingUpdates] = useState(false);
   const [updateError, setUpdateError] = useState<string | null>(null);
