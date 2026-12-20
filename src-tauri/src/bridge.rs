@@ -4,7 +4,11 @@
 
 use std::{
     collections::HashMap,
-    sync::{atomic::Ordering, RwLock},
+    path::PathBuf,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        RwLock,
+    },
     time::Duration,
 };
 
@@ -66,6 +70,197 @@ static APP_DEFAULTS: Lazy<RwLock<AppDefaultsPayload>> =
     Lazy::new(|| RwLock::new(AppDefaultsPayload::default()));
 
 static EXTENSION_COOKIES: Lazy<RwLock<String>> = Lazy::new(|| RwLock::new(String::new()));
+
+const CHROME_EXTENSION_ID: &str = "jhknfnjnndeaiccohmnkoffkgffbhoab";
+const FIREFOX_EXTENSION_ID: &str = "dandown@danialzaree.dev";
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+struct ExtBannerState {
+    dismissed: bool,
+    seen_connected: bool,
+}
+
+#[derive(Debug, Serialize)]
+struct ExtensionStatusResponse {
+    connected: bool,
+    installed: bool,
+    dismissed: bool,
+}
+
+static EXT_CONNECTED_SESSION: AtomicBool = AtomicBool::new(false);
+static EXT_BANNER_STATE: Lazy<RwLock<Option<ExtBannerState>>> = Lazy::new(|| RwLock::new(None));
+
+fn ext_banner_state_path() -> Option<PathBuf> {
+    Registry::get_state()
+        .app_handle
+        .path()
+        .app_local_data_dir()
+        .ok()
+        .map(|d| d.join("ext_banner_state.json"))
+}
+
+fn load_ext_banner_state() -> ExtBannerState {
+    if let Ok(guard) = EXT_BANNER_STATE.read() {
+        if let Some(state) = guard.as_ref() {
+            return state.clone();
+        }
+    }
+    let loaded = ext_banner_state_path()
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .and_then(|raw| serde_json::from_str::<ExtBannerState>(&raw).ok())
+        .unwrap_or_default();
+    if let Ok(mut guard) = EXT_BANNER_STATE.write() {
+        *guard = Some(loaded.clone());
+    }
+    loaded
+}
+
+fn save_ext_banner_state(state: &ExtBannerState) {
+    if let Ok(mut guard) = EXT_BANNER_STATE.write() {
+        *guard = Some(state.clone());
+    }
+    if let Some(path) = ext_banner_state_path() {
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        if let Ok(json) = serde_json::to_vec_pretty(state) {
+            let _ = std::fs::write(path, json);
+        }
+    }
+}
+
+fn mark_extension_connected() {
+    let was_connected = EXT_CONNECTED_SESSION.swap(true, Ordering::Relaxed);
+    if !was_connected {
+        let mut state = load_ext_banner_state();
+        if !state.seen_connected {
+            state.seen_connected = true;
+            save_ext_banner_state(&state);
+        }
+    }
+}
+
+fn mark_extension_banner_dismissed() {
+    let mut state = load_ext_banner_state();
+    if !state.dismissed {
+        state.dismissed = true;
+        save_ext_banner_state(&state);
+    }
+}
+
+fn has_chromium_extension_in_user_data(user_data_dir: &PathBuf) -> bool {
+    let Ok(entries) = std::fs::read_dir(user_data_dir) else {
+        return false;
+    };
+    for entry in entries.flatten() {
+        let profile_dir = entry.path();
+        if !profile_dir.is_dir() {
+            continue;
+        }
+        if profile_dir
+            .join("Extensions")
+            .join(CHROME_EXTENSION_ID)
+            .is_dir()
+        {
+            return true;
+        }
+    }
+    false
+}
+
+fn has_firefox_extension_in_profiles(profiles_root: &PathBuf) -> bool {
+    let Ok(entries) = std::fs::read_dir(profiles_root) else {
+        return false;
+    };
+    let xpi_name = format!("{FIREFOX_EXTENSION_ID}.xpi");
+    for entry in entries.flatten() {
+        let profile_dir = entry.path();
+        if !profile_dir.is_dir() {
+            continue;
+        }
+        let ext_dir = profile_dir.join("extensions");
+        if ext_dir.join(&xpi_name).is_file() || ext_dir.join(FIREFOX_EXTENSION_ID).is_dir() {
+            return true;
+        }
+    }
+    false
+}
+
+fn detect_installed_browser_extension() -> bool {
+    if persisted_cookies_path().is_some_and(|p| p.is_file()) {
+        return true;
+    }
+
+    let mut chromium_dirs: Vec<PathBuf> = Vec::new();
+    let mut firefox_dirs: Vec<PathBuf> = Vec::new();
+
+    #[cfg(target_os = "windows")]
+    {
+        if let Ok(local) = std::env::var("LOCALAPPDATA") {
+            let base = PathBuf::from(local);
+            chromium_dirs.push(base.join("Google").join("Chrome").join("User Data"));
+            chromium_dirs.push(base.join("Microsoft").join("Edge").join("User Data"));
+            chromium_dirs.push(
+                base.join("BraveSoftware")
+                    .join("Brave-Browser")
+                    .join("User Data"),
+            );
+            chromium_dirs.push(base.join("Vivaldi").join("User Data"));
+            chromium_dirs.push(base.join("Chromium").join("User Data"));
+        }
+        if let Ok(roaming) = std::env::var("APPDATA") {
+            let base = PathBuf::from(roaming);
+            chromium_dirs.push(base.join("Opera Software").join("Opera Stable"));
+            chromium_dirs.push(base.join("Opera Software").join("Opera GX Stable"));
+            firefox_dirs.push(base.join("Mozilla").join("Firefox").join("Profiles"));
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        if let Ok(home) = std::env::var("HOME") {
+            let app_support = PathBuf::from(home).join("Library").join("Application Support");
+            chromium_dirs.push(app_support.join("Google").join("Chrome"));
+            chromium_dirs.push(app_support.join("Microsoft Edge"));
+            chromium_dirs.push(app_support.join("BraveSoftware").join("Brave-Browser"));
+            chromium_dirs.push(app_support.join("Vivaldi"));
+            chromium_dirs.push(app_support.join("Chromium"));
+            firefox_dirs.push(app_support.join("Firefox").join("Profiles"));
+        }
+    }
+
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        if let Ok(home) = std::env::var("HOME") {
+            let home_dir = PathBuf::from(home);
+            let config = home_dir.join(".config");
+            chromium_dirs.push(config.join("google-chrome"));
+            chromium_dirs.push(config.join("microsoft-edge"));
+            chromium_dirs.push(config.join("BraveSoftware").join("Brave-Browser"));
+            chromium_dirs.push(config.join("vivaldi"));
+            chromium_dirs.push(config.join("chromium"));
+            firefox_dirs.push(home_dir.join(".mozilla").join("firefox"));
+        }
+    }
+
+    for dir in &chromium_dirs {
+        if dir.is_dir()
+            && (dir.join("Extensions").join(CHROME_EXTENSION_ID).is_dir()
+                || has_chromium_extension_in_user_data(dir))
+        {
+            return true;
+        }
+    }
+
+    for dir in &firefox_dirs {
+        if dir.is_dir() && has_firefox_extension_in_profiles(dir) {
+            return true;
+        }
+    }
+
+    false
+}
 
 fn persisted_cookies_path() -> Option<std::path::PathBuf> {
     Registry::get_state()
@@ -299,16 +494,29 @@ async fn handle_connection(mut stream: TcpStream) {
     let raw_path = parts.next().unwrap_or("");
     let (path, query) = parse_query(raw_path);
 
-    let content_length = lines
-        .find_map(|l| {
-            let (k, v) = l.split_once(':')?;
-            if k.trim().eq_ignore_ascii_case("content-length") {
-                v.trim().parse::<usize>().ok()
-            } else {
-                None
+    let mut content_length = 0usize;
+    let mut origin_header: Option<String> = None;
+    for l in lines {
+        if let Some((k, v)) = l.split_once(':') {
+            let key = k.trim();
+            if key.eq_ignore_ascii_case("content-length") {
+                if let Ok(parsed) = v.trim().parse::<usize>() {
+                    content_length = parsed;
+                }
+            } else if key.eq_ignore_ascii_case("origin") {
+                origin_header = Some(v.trim().to_ascii_lowercase());
             }
-        })
-        .unwrap_or(0);
+        }
+    }
+
+    if let Some(origin) = origin_header.as_deref() {
+        if origin.starts_with("chrome-extension://")
+            || origin.starts_with("moz-extension://")
+            || origin.starts_with("extension://")
+        {
+            mark_extension_connected();
+        }
+    }
 
     if content_length > 512 * 1024 {
         let _ = write_json(&mut stream, 413, false, "Payload too large", None).await;
@@ -331,10 +539,27 @@ async fn handle_connection(mut stream: TcpStream) {
         ("GET", "/ping") => {
             let _ = write_json(&mut stream, 200, true, "danDown bridge online", None).await;
         }
+        ("GET", "/extension-status") => {
+            let state = load_ext_banner_state();
+            let connected = EXT_CONNECTED_SESSION.load(Ordering::Relaxed);
+            let installed =
+                connected || state.seen_connected || detect_installed_browser_extension();
+            let resp = ExtensionStatusResponse {
+                connected,
+                installed,
+                dismissed: state.dismissed,
+            };
+            let _ = write_raw_json(&mut stream, 200, &resp).await;
+        }
+        ("POST", "/extension-banner/dismiss") => {
+            mark_extension_banner_dismissed();
+            let _ = write_json(&mut stream, 200, true, "Extension banner dismissed", None).await;
+        }
         ("GET", "/downloads") => {
             handle_downloads_list(&mut stream).await;
         }
         ("GET", "/defaults") => {
+            mark_extension_connected();
             let payload = current_app_defaults();
             let _ = write_raw_json(&mut stream, 200, &payload).await;
         }
@@ -383,6 +608,7 @@ async fn handle_connection(mut stream: TcpStream) {
             }
         }
         ("POST", "/cookies") => {
+            mark_extension_connected();
             let body = &buf[header_end..buf.len().min(header_end + content_length)];
             if let Ok(parsed) = serde_json::from_slice::<CookiesSyncPayload>(body) {
                 save_session_cookies(parsed.netscape_cookies);
@@ -392,6 +618,7 @@ async fn handle_connection(mut stream: TcpStream) {
             }
         }
         ("GET", "/probe") => {
+            mark_extension_connected();
             let Some(url) = query.get("url").cloned().filter(|u| !u.is_empty()) else {
                 let _ = write_json(&mut stream, 400, false, "Missing url parameter", None).await;
                 return;

@@ -41,7 +41,7 @@ import { checkForAppUpdates, UPDATE_STATUS_EVENT, type UpdateCheckResult } from 
 import { cn } from '@/lib/utils';
 import { iconForMime, labelForMime, resolveEffectiveMime } from '@/utils/mime-utils';
 
-import { CHROME_WEB_STORE_URL } from './app-context-menu';
+import { CHROME_WEB_STORE_URL, FIREFOX_ADDONS_URL } from './app-context-menu';
 import { useDownloads } from './download-context';
 import { Status } from './types';
 
@@ -63,12 +63,61 @@ export default function AppSidebar() {
   const [newQueueName, setNewQueueName] = useState('');
   const newQueueInputRef = useRef<HTMLInputElement | null>(null);
 
+  const dismissExtBanner = () => {
+    setShowExtBanner(false);
+    try {
+      window.localStorage.setItem('danDown_ext_install_dismissed_v1', '1');
+    } catch {
+      // ignore storage write errors
+    }
+    void fetch('http://127.0.0.1:17890/extension-banner/dismiss', { method: 'POST' }).catch(
+      () => {},
+    );
+  };
+
   useEffect(() => {
     let active = true;
     const checkBridge = () => {
       fetch('http://127.0.0.1:17890/ping')
         .then((res) => {
           if (active) setBridgeOnline(res.ok);
+          if (!res.ok || !active) return;
+
+          let locallyDismissed = false;
+          try {
+            locallyDismissed = Boolean(
+              window.localStorage.getItem('danDown_ext_install_dismissed_v1'),
+            );
+          } catch {
+            // ignore storage read errors
+          }
+          if (locallyDismissed) {
+            setShowExtBanner(false);
+            return;
+          }
+
+          return fetch('http://127.0.0.1:17890/extension-status')
+            .then((statusRes) => (statusRes.ok ? statusRes.json() : null))
+            .then(
+              (
+                status: { connected?: boolean; installed?: boolean; dismissed?: boolean } | null,
+              ) => {
+                if (!active || !status) return;
+                if (status.dismissed) {
+                  try {
+                    window.localStorage.setItem('danDown_ext_install_dismissed_v1', '1');
+                  } catch {
+                    // ignore
+                  }
+                  setShowExtBanner(false);
+                } else if (status.connected || status.installed) {
+                  setShowExtBanner(false);
+                } else {
+                  setShowExtBanner(true);
+                }
+              },
+            )
+            .catch(() => {});
         })
         .catch(() => {
           if (active) setBridgeOnline(false);
@@ -100,14 +149,6 @@ export default function AppSidebar() {
         setUpdateAvailableVersion(detail.hasUpdate ? detail.latestVersion : null);
       }
     };
-
-    try {
-      if (!window.localStorage.getItem('danDown_ext_install_dismissed_v1')) {
-        setShowExtBanner(true);
-      }
-    } catch {
-      // ignore storage read errors
-    }
 
     window.addEventListener(UPDATE_STATUS_EVENT, onUpdateStatus);
     return () => {
@@ -397,35 +438,41 @@ export default function AppSidebar() {
           <SidebarGroupContent>
             {showExtBanner && (
               <div className="mb-1.5 flex items-center justify-between gap-1 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 text-xs">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowExtBanner(false);
-                    try {
-                      window.localStorage.setItem('danDown_ext_install_dismissed_v1', '1');
-                    } catch {
-                      // ignore
-                    }
-                    void openUrl(CHROME_WEB_STORE_URL).catch(() =>
-                      window.open(CHROME_WEB_STORE_URL, '_blank'),
-                    );
-                  }}
-                  className="text-foreground flex min-w-0 flex-1 items-center gap-1.5 text-left font-medium transition-colors hover:text-blue-400"
-                  title="Install danDown Browser Extension from Chrome Web Store"
-                >
+                <div className="flex min-w-0 flex-1 items-center gap-1.5">
                   <ExternalLink className="h-3.5 w-3.5 shrink-0 text-blue-400" />
-                  <span className="truncate">Get Chrome Extension</span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      dismissExtBanner();
+                      void openUrl(CHROME_WEB_STORE_URL).catch(() =>
+                        window.open(CHROME_WEB_STORE_URL, '_blank'),
+                      );
+                    }}
+                    className="text-foreground truncate font-medium transition-colors hover:text-blue-400"
+                    title="Install danDown Browser Extension from Chrome Web Store"
+                  >
+                    Chrome
+                  </button>
+                  <span className="text-muted-foreground/60" aria-hidden="true">
+                    ·
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      dismissExtBanner();
+                      void openUrl(FIREFOX_ADDONS_URL).catch(() =>
+                        window.open(FIREFOX_ADDONS_URL, '_blank'),
+                      );
+                    }}
+                    className="text-foreground truncate font-medium transition-colors hover:text-blue-400"
+                    title="Install danDown Browser Extension from Firefox Add-ons"
+                  >
+                    Firefox
+                  </button>
+                </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    setShowExtBanner(false);
-                    try {
-                      window.localStorage.setItem('danDown_ext_install_dismissed_v1', '1');
-                    } catch {
-                      // ignore
-                    }
-                  }}
+                  onClick={dismissExtBanner}
                   className="text-muted-foreground hover:text-foreground rounded p-0.5 transition-colors"
                   aria-label="Dismiss extension prompt"
                 >

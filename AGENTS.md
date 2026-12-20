@@ -13,6 +13,7 @@
 ## Browser Extensions
 
 - Chrome Web Store listing: `https://chromewebstore.google.com/detail/dandown-download-manager/jhknfnjnndeaiccohmnkoffkgffbhoab`
+- Firefox Add-ons listing: `https://addons.mozilla.org/en-US/firefox/addon/dandown/`
 - Run `pnpm package:extension` to build both `dist/dandown-extension-chrome-v*.zip` (Chrome/Edge/Brave/Opera) and `dist/dandown-extension-firefox-v*.zip` (Firefox).
 - Keep `browser-extension/manifest.json` Chrome MV3 compliant: `"background": { "service_worker": "background.js" }` only (no `"scripts"`), description <= 132 characters, no unused permissions, and no `browser_specific_settings` (Firefox specifics stay in `browser-extension/manifest.firefox.json`).
 - Never use `"IDM"` or `"IDM-style"` wording in extension descriptions, UI, or docs.

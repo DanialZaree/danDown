@@ -18,6 +18,7 @@ import { useEffect, useRef, useState } from 'react';
 
 export const CHROME_WEB_STORE_URL =
   'https://chromewebstore.google.com/detail/dandown-download-manager/jhknfnjnndeaiccohmnkoffkgffbhoab';
+export const FIREFOX_ADDONS_URL = 'https://addons.mozilla.org/en-US/firefox/addon/dandown/';
 
 interface MenuState {
   x: number;
@@ -150,7 +151,7 @@ export function AppContextMenu() {
   if (!menu) return null;
 
   const menuWidth = 190;
-  const menuHeight = menu.kind === 'editable' ? 220 : 120;
+  const menuHeight = menu.kind === 'editable' ? 220 : menu.kind === 'page' ? 155 : 120;
   const left = Math.min(menu.x, Math.max(8, window.innerWidth - menuWidth - 8));
   const top = Math.min(menu.y, Math.max(8, window.innerHeight - menuHeight - 8));
 
@@ -371,6 +372,21 @@ export function AppContextMenu() {
             <span className="flex items-center gap-2">
               <ExternalLink className="h-3.5 w-3.5 opacity-75" />
               Chrome Extension
+            </span>
+          </button>
+          <button
+            type="button"
+            className={itemCls}
+            onClick={() => {
+              close();
+              void openUrl(FIREFOX_ADDONS_URL).catch(() =>
+                window.open(FIREFOX_ADDONS_URL, '_blank'),
+              );
+            }}
+          >
+            <span className="flex items-center gap-2">
+              <ExternalLink className="h-3.5 w-3.5 opacity-75" />
+              Firefox Add-on
             </span>
           </button>
           <div className="bg-border my-1 h-px" />

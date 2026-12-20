@@ -1,6 +1,6 @@
 [package]
 name = "danDown"
-version = "0.5.0"
+version = "0.5.1"
 description = "Awesome Download Manager App"
 authors = ["Danial Zaree"]
 edition = "2021"

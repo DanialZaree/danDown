@@ -60,11 +60,12 @@ Windows may show a **SmartScreen** prompt for unsigned installers. Click **More 
 
 ---
 
-## Browser Extension Setup (Chrome / Edge)
+## Browser Extension Setup (Chrome / Edge / Firefox)
 
-1. Open `chrome://extensions` (or `edge://extensions`).
-2. Enable **Developer mode**.
-3. Click **Load unpacked** and select the `browser-extension/` directory from this repository (or use **Open Extension Folder** in **danDown → Settings**).
+- **Chrome / Edge / Brave**: Install from the [Chrome Web Store](https://chromewebstore.google.com/detail/dandown-download-manager/jhknfnjnndeaiccohmnkoffkgffbhoab).
+- **Firefox**: Install from [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/dandown/).
+
+For local development, you can also load `browser-extension/` unpacked via `chrome://extensions` (or use **Open Extension Folder** in **danDown → Settings**).
 
 ---
 

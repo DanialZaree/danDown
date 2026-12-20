@@ -5,4 +5,7 @@ contact_links:
     about: Please report security vulnerabilities privately rather than opening a public issue.
   - name: Chrome Web Store Extension
     url: https://chromewebstore.google.com/detail/dandown-download-manager/jhknfnjnndeaiccohmnkoffkgffbhoab
-    about: Official danDown browser extension listing.
+    about: Official danDown browser extension listing for Chrome, Edge, and Brave.
+  - name: Firefox Add-ons Extension
+    url: https://addons.mozilla.org/en-US/firefox/addon/dandown/
+    about: Official danDown browser extension listing for Firefox.

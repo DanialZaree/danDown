@@ -9,6 +9,7 @@ import { useTheme } from 'next-themes';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
+import { CHROME_WEB_STORE_URL, FIREFOX_ADDONS_URL } from '@/components/app-context-menu';
 import { useDownloads } from '@/components/download-context';
 import { Status } from '@/components/types';
 import { Button } from '@/components/ui/button';
@@ -97,7 +98,7 @@ export default function SettingsPage() {
   const [globalMaxConcurrent, setGlobalMaxConcurrent] = useState('16');
   const [globalSpeedLimitMb, setGlobalSpeedLimitMb] = useState('');
 
-  const [currentVersion, setCurrentVersion] = useState('0.5.0');
+  const [currentVersion, setCurrentVersion] = useState('0.5.1');
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
   const [checkingUpdates, setCheckingUpdates] = useState(false);
   const [updateError, setUpdateError] = useState<string | null>(null);
@@ -913,7 +914,7 @@ export default function SettingsPage() {
         <div className="bg-card border-border divide-border divide-y rounded-xl border">
           <SettingRow
             title="Chrome / Edge / Firefox extension"
-            description="Install directly from the Chrome Web Store (v0.7.3), or load browser-extension/ unpacked for Firefox 115+"
+            description="Install directly from the Chrome Web Store or Firefox Add-ons, or open the local extension folder"
           >
             <div className="flex flex-wrap items-center gap-2">
               <Button
@@ -921,17 +922,31 @@ export default function SettingsPage() {
                 size="sm"
                 className="h-8 text-xs"
                 onClick={async () => {
-                  const storeUrl =
-                    'https://chromewebstore.google.com/detail/dandown-download-manager/jhknfnjnndeaiccohmnkoffkgffbhoab';
                   try {
-                    await openUrl(storeUrl);
+                    await openUrl(CHROME_WEB_STORE_URL);
                   } catch {
-                    window.open(storeUrl, '_blank');
+                    window.open(CHROME_WEB_STORE_URL, '_blank');
                   }
                 }}
               >
                 <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
                 Chrome Web Store
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                className="h-8 text-xs"
+                onClick={async () => {
+                  try {
+                    await openUrl(FIREFOX_ADDONS_URL);
+                  } catch {
+                    window.open(FIREFOX_ADDONS_URL, '_blank');
+                  }
+                }}
+              >
+                <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
+                Firefox Add-ons
               </Button>
               <Button
                 type="button"
