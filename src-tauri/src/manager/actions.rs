@@ -73,32 +73,95 @@ pub fn cancel_scheduled_download(download_id: i64) -> bool {
     }
 }
 
-fn category_subfolder(file_name: &str) -> &'static str {
+fn category_subfolder(file_name: &str, content_type: Option<&str>) -> &'static str {
     let ext = std::path::Path::new(file_name)
         .extension()
         .and_then(|e| e.to_str())
         .unwrap_or("")
         .to_ascii_lowercase();
-    match ext.as_str() {
-        "mp4" | "mkv" | "webm" | "mov" | "avi" | "flv" | "wmv" | "m4v" | "ts" | "m2ts" | "vob"
-        | "3gp" | "ogv" | "mpg" | "mpeg" | "m3u8" | "mpd" => "video",
+    let by_ext = match ext.as_str() {
+        "mp4" | "mkv" | "webm" | "mov" | "avi" | "flv" | "f4v" | "wmv" | "m4v" | "ts" | "mts"
+        | "m2ts" | "vob" | "3gp" | "ogv" | "ogm" | "mpg" | "mpeg" | "rm" | "rmvb" | "asf"
+        | "divx" | "m3u8" | "mpd" => Some("video"),
         "png" | "jpg" | "jpeg" | "jfif" | "webp" | "gif" | "svg" | "bmp" | "ico" | "avif"
-        | "heic" | "heif" | "tif" | "tiff" | "raw" | "cr2" | "nef" | "arw" | "dng" => "img",
-        "mp3" | "wav" | "flac" | "aac" | "ogg" | "m4a" | "opus" | "wma" | "aiff" | "alac"
-        | "mid" | "midi" => "audio",
+        | "heic" | "heif" | "tif" | "tiff" | "raw" | "cr2" | "nef" | "arw" | "dng" | "psd"
+        | "eps" | "ai" | "tga" | "dds" | "exr" | "jxl" => Some("img"),
+        "mp3" | "wav" | "flac" | "aac" | "ogg" | "oga" | "m4a" | "m4b" | "opus" | "wma"
+        | "aiff" | "alac" | "mid" | "midi" | "amr" | "weba" | "spx" | "ac3" | "dts" | "caf"
+        | "mka" => Some("audio"),
         "zip" | "rar" | "7z" | "tar" | "gz" | "tgz" | "bz2" | "tbz2" | "xz" | "txz" | "zst"
-        | "lz4" | "iso" | "img" | "cab" | "torrent" => "archives",
+        | "lz4" | "lz" | "lzma" | "lzh" | "arj" | "ace" | "cpio" | "iso" | "img" | "cab"
+        | "vhd" | "vhdx" | "vmdk" | "ova" | "torrent" => Some("archives"),
         "exe" | "msi" | "msix" | "appx" | "dmg" | "pkg" | "deb" | "rpm" | "appimage" | "apk"
-        | "aab" | "bat" | "sh" | "run" | "bin" => "programs",
-        "pdf" | "doc" | "docx" | "odt" | "rtf" | "xls" | "xlsx" | "ods" | "csv" | "ppt"
-        | "pptx" | "odp" | "txt" | "md" | "markdown" | "epub" | "mobi" | "azw3" | "json"
-        | "jsonl" | "ndjson" | "xml" | "yaml" | "yml" | "toml" | "ini" | "sql" | "sqlite"
-        | "sqlite3" | "db" | "html" | "htm" | "css" | "scss" | "js" | "mjs" | "cjs" | "tsx"
-        | "jsx" | "py" | "rs" | "go" | "c" | "cpp" | "h" | "hpp" | "java" | "cs" | "php" | "rb" => {
-            "documents"
-        }
-        _ => "other",
+        | "aab" | "bat" | "cmd" | "ps1" | "sh" | "run" | "jar" | "snap" | "flatpak" | "crx"
+        | "xpi" | "vsix" | "wasm" | "bin" => Some("programs"),
+        "pdf" | "doc" | "docx" | "odt" | "rtf" | "xls" | "xlsx" | "ods" | "csv" | "tsv"
+        | "ppt" | "pptx" | "odp" | "txt" | "log" | "md" | "markdown" | "epub" | "mobi" | "azw3"
+        | "djvu" | "cbz" | "cbr" | "fb2" | "tex" | "pages" | "numbers" | "key" | "ics" | "vcf"
+        | "srt" | "vtt" | "ass" | "sub" | "json" | "jsonl" | "ndjson" | "xml" | "yaml" | "yml"
+        | "toml" | "ini" | "conf" | "cfg" | "sql" | "sqlite" | "sqlite3" | "db" | "html"
+        | "htm" | "css" | "scss" | "js" | "mjs" | "cjs" | "tsx" | "jsx" | "py" | "rs" | "go"
+        | "c" | "cpp" | "h" | "hpp" | "java" | "cs" | "php" | "rb" | "kt" | "swift" | "dart"
+        | "lua" | "pl" | "scala" | "zig" | "vue" | "svelte" | "astro" => Some("documents"),
+        _ => None,
+    };
+    if let Some(folder) = by_ext {
+        return folder;
     }
+
+    if let Some(raw_ct) = content_type {
+        let ct = raw_ct.split(';').next().unwrap_or("").trim().to_ascii_lowercase();
+        if ct.starts_with("video/") || ct == "application/mp4" || ct == "application/x-matroska" {
+            return "video";
+        }
+        if ct.starts_with("audio/") || ct == "application/ogg" {
+            return "audio";
+        }
+        if ct.starts_with("image/") {
+            return "img";
+        }
+        if ct.contains("zip")
+            || ct.contains("rar")
+            || ct.contains("7z")
+            || ct.contains("tar")
+            || ct.contains("gzip")
+            || ct.contains("bzip")
+            || ct.contains("zstd")
+            || ct.contains("xz")
+            || ct.contains("iso9660")
+            || ct.contains("bittorrent")
+        {
+            return "archives";
+        }
+        if ct.contains("msdownload")
+            || ct.contains("dosexec")
+            || ct.contains("x-msi")
+            || ct.contains("apple-diskimage")
+            || ct.contains("x-deb")
+            || ct.contains("x-rpm")
+            || ct.contains("x-appimage")
+            || ct.contains("android.package-archive")
+            || ct.contains("x-executable")
+        {
+            return "programs";
+        }
+        if ct == "application/pdf"
+            || ct.starts_with("text/")
+            || ct.contains("msword")
+            || ct.contains("officedocument")
+            || ct.contains("ms-excel")
+            || ct.contains("ms-powerpoint")
+            || ct.contains("rtf")
+            || ct.contains("epub")
+            || ct.contains("json")
+            || ct.contains("xml")
+            || ct.contains("sql")
+        {
+            return "documents";
+        }
+    }
+
+    "other"
 }
 
 impl super::DownloadsManager {
@@ -106,12 +169,13 @@ impl super::DownloadsManager {
         requested_dir: &Option<String>,
         file_name: &str,
     ) -> Result<(String, String), String> {
-        Self::resolve_target_path(requested_dir, file_name).await
+        Self::resolve_target_path(requested_dir, file_name, None).await
     }
 
     async fn resolve_target_path(
         requested_dir: &Option<String>,
         file_name: &str,
+        content_type: Option<&str>,
     ) -> Result<(String, String), String> {
         use tauri::Manager;
         let defaults = crate::bridge::current_app_defaults();
@@ -152,7 +216,7 @@ impl super::DownloadsManager {
         };
 
         if defaults.auto_categorize_folders && using_default_location {
-            dir_buf.push(category_subfolder(file_name));
+            dir_buf.push(category_subfolder(file_name, content_type));
         }
 
         tokio::fs::create_dir_all(&dir_buf)
@@ -299,8 +363,12 @@ impl super::DownloadsManager {
                 }
             })
             .unwrap_or_else(|| response.file_name.clone());
-        let (file_path, file_name) =
-            Self::resolve_target_path(&options.file_path, &preferred_name).await?;
+        let (file_path, file_name) = Self::resolve_target_path(
+            &options.file_path,
+            &preferred_name,
+            Some(response.content_type.as_str()),
+        )
+        .await?;
 
         let known_length = response.content_length.filter(|len| *len > 0);
         let supports_range = response.supports_range && known_length.is_some();
@@ -386,7 +454,7 @@ impl super::DownloadsManager {
             .map(|e| e.to_ascii_lowercase())
             .unwrap_or(inferred_ext);
         let (file_path, file_name) =
-            Self::resolve_target_path(&options.file_path, &preferred_name).await?;
+            Self::resolve_target_path(&options.file_path, &preferred_name, None).await?;
 
         let new_download = Self::build_new_download(
             url.trim().to_string(),

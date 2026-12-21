@@ -4,27 +4,14 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { open } from '@tauri-apps/plugin-dialog';
-import {
-  DownloadIcon,
-  FileUp,
-  Film,
-  Link2,
-  ListPlus,
-  ListVideo,
-  SlidersHorizontal,
-} from 'lucide-react';
+import { DownloadIcon, FileUp, Link2, ListPlus, SlidersHorizontal } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import {
-  extractUrlsFromText,
-  getAppSettings,
-  isPurePlaylistUrl,
-  isSupportedVideoSiteUrl,
-} from '@/lib/app-settings';
+import { extractUrlsFromText, getAppSettings, isSupportedVideoSiteUrl } from '@/lib/app-settings';
 import { assignDownloadsToQueue } from '@/lib/queues';
 import { cn } from '@/lib/utils';
 import { urlFormSchema } from '@/lib/validation';
@@ -317,35 +304,6 @@ export default function DownloadBar({
                 </FormItem>
               )}
             />
-            {hasUrl && isSupportedVideoSiteUrl(url) && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-7 shrink-0 rounded-md px-2 text-xs"
-                onClick={() => {
-                  setVideoProbeUrl(url.trim());
-                  setVideoDialogOpen(true);
-                }}
-                title={
-                  isPurePlaylistUrl(url)
-                    ? 'Select videos and quality from playlist (yt-dlp)'
-                    : 'Choose video/audio quality (yt-dlp)'
-                }
-              >
-                {isPurePlaylistUrl(url) ? (
-                  <>
-                    <ListVideo className="mr-1 h-3.5 w-3.5" />
-                    Playlist
-                  </>
-                ) : (
-                  <>
-                    <Film className="mr-1 h-3.5 w-3.5" />
-                    Video
-                  </>
-                )}
-              </Button>
-            )}
             {hasUrl && (
               <Button
                 type="button"

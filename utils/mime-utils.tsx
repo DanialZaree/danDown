@@ -183,14 +183,14 @@ export function resolveEffectiveMime(
 ): string {
   const raw = (contentType || '').split(';')[0].trim().toLowerCase();
   const inferred = inferMimeFromFilename(fileName, extension);
-  if (GENERIC_MIME_SET.has(raw) || raw === 'text/plain') {
-    return inferred ?? (raw || 'application/octet-stream');
-  }
-  // If server claims generic application/* (not archive/pdf/office/json/db) but filename has media/image/archive ext
-  if (raw.startsWith('application/') && inferred && !inferred.startsWith('application/')) {
+  // Prefer a clear, known file extension over stale/generic server content-type headers
+  if (inferred) {
     return inferred;
   }
-  return raw || inferred || 'application/octet-stream';
+  if (GENERIC_MIME_SET.has(raw)) {
+    return 'application/octet-stream';
+  }
+  return raw || 'application/octet-stream';
 }
 
 export function iconForMime(mimeRaw?: string): JSX.Element {
@@ -227,6 +227,8 @@ export function iconForMime(mimeRaw?: string): JSX.Element {
       'xz',
       'bittorrent',
       'iso9660',
+      'raw-disk-image',
+      'ms-cab-compressed',
     )
   ) {
     return <Archive className={iconClass} />;
@@ -310,12 +312,17 @@ export function iconForMime(mimeRaw?: string): JSX.Element {
       mime,
       'x-msdownload',
       'x-dosexec',
+      'x-msi',
+      'msix',
+      'appx',
       'x-apple-diskimage',
+      'x-newton-compatible-pkg',
       'x-deb',
       'x-rpm',
       'vnd.android.package-archive',
       'x-appimage',
-      'octet-stream',
+      'x-bat',
+      'x-executable',
     )
   ) {
     return <FileCog className={iconClass} />;
@@ -354,6 +361,8 @@ export function labelForMime(mimeRaw?: string): string {
       'xz',
       'bittorrent',
       'iso9660',
+      'raw-disk-image',
+      'ms-cab-compressed',
     )
   )
     return 'Archives';
@@ -368,8 +377,6 @@ export function labelForMime(mimeRaw?: string): string {
 
   if (contains(mime, 'vnd.ms-powerpoint', 'vnd.openxmlformats-officedocument.presentationml'))
     return 'Presentations';
-
-  if (mime.startsWith('text/') || contains(mime, 'markdown', 'rtf', 'xml')) return 'Documents';
 
   if (contains(mime, 'json')) return 'Data / JSON';
   if (contains(mime, 'yaml', 'yml', 'toml', 'ini')) return 'Config';
@@ -389,12 +396,16 @@ export function labelForMime(mimeRaw?: string): string {
       'x-csharp',
       'x-php',
       'x-ruby',
+      'x-shellscript',
       'html',
       'css',
       'scss',
     )
   )
     return 'Code';
+
+  if (mime.startsWith('text/') || contains(mime, 'markdown', 'rtf', 'xml', 'epub', 'mobipocket'))
+    return 'Documents';
 
   if (
     contains(
@@ -415,17 +426,24 @@ export function labelForMime(mimeRaw?: string): string {
       mime,
       'x-msdownload',
       'x-dosexec',
+      'x-msi',
+      'msix',
+      'appx',
       'x-apple-diskimage',
+      'x-newton-compatible-pkg',
       'x-deb',
       'x-rpm',
       'vnd.android.package-archive',
       'x-appimage',
-      'octet-stream',
+      'x-bat',
+      'x-executable',
     )
   )
     return 'Applications';
 
+  if (mime === 'application/octet-stream' || mime === 'binary/octet-stream') return 'Other';
+
   if (mime.startsWith('application/')) return 'Applications';
 
-  return mime.split('/')[0] || 'Other';
+  return 'Other';
 }

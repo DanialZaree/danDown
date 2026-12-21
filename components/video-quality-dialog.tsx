@@ -125,6 +125,16 @@ function fmtSize(bytes?: number | null): string {
   return `~${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+function isAudioSiteUrl(rawUrl: string): boolean {
+  const lower = rawUrl.trim().toLowerCase();
+  return (
+    lower.includes('soundcloud.com/') ||
+    lower.includes('bandcamp.com/') ||
+    lower.includes('mixcloud.com/') ||
+    lower.includes('audiomack.com/')
+  );
+}
+
 export function VideoQualityDialog({
   open: isOpen,
   onOpenChange,
@@ -332,10 +342,14 @@ export function VideoQualityDialog({
       if (targetQueueId && typeof downloadId === 'number') {
         assignDownloadsToQueue(targetQueueId, [downloadId]);
       }
-      toast.success(`Started video download${probe?.title ? `: ${probe.title}` : ''}`);
+      toast.success(
+        `Started ${selectedFormat?.is_audio_only ? 'audio' : 'video'} download${probe?.title ? `: ${probe.title}` : ''}`,
+      );
       onOpenChange(false);
     } catch (err) {
-      toast.error('Video download failed', { description: String(err) });
+      toast.error(`${selectedFormat?.is_audio_only ? 'Audio' : 'Video'} download failed`, {
+        description: String(err),
+      });
     } finally {
       setSubmitting(false);
     }
@@ -406,6 +420,13 @@ export function VideoQualityDialog({
     });
   };
 
+  const isAudioOnlyMedia = Boolean(
+    (probe && probe.formats.length > 0 && probe.formats.every((f) => f.is_audio_only)) ||
+      (!probe && isAudioSiteUrl(url)),
+  );
+  const selectedFormat = probe?.formats.find((f) => f.format_id === selectedFormatId);
+  const isAudioSelection = isAudioOnlyMedia || Boolean(selectedFormat?.is_audio_only);
+
   const ffmpegMissing =
     mode === 'playlist'
       ? playlistProbe?.ffmpeg_available === false
@@ -413,17 +434,23 @@ export function VideoQualityDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={(next) => !submitting && onOpenChange(next)}>
-      <DialogContent className="border-border bg-card max-w-lg">
-        <DialogHeader>
+      <DialogContent className="border-border bg-card max-w-lg gap-4 p-5">
+        <DialogHeader className="space-y-1">
           <DialogTitle className="flex items-center justify-between gap-2 pr-6 text-sm font-semibold">
             <span className="flex items-center gap-2">
               {mode === 'playlist' ? (
                 <ListVideo className="h-4 w-4" />
+              ) : isAudioOnlyMedia ? (
+                <Music className="h-4 w-4" />
               ) : (
                 <Film className="h-4 w-4" />
               )}
               <span>
-                {mode === 'playlist' ? 'Playlist Download Options' : 'Video Download Options'}
+                {mode === 'playlist'
+                  ? 'Playlist Download Options'
+                  : isAudioOnlyMedia
+                    ? 'Audio Download Options'
+                    : 'Video Download Options'}
               </span>
             </span>
 
@@ -464,8 +491,10 @@ export function VideoQualityDialog({
             <Loader2 className="h-5 w-5 animate-spin" />
             <span>
               {mode === 'playlist'
-                ? 'Loading playlist videos via yt-dlp…'
-                : 'Inspecting available video and audio qualities via yt-dlp…'}
+                ? 'Loading playlist items via yt-dlp…'
+                : isAudioOnlyMedia
+                  ? 'Inspecting available audio formats via yt-dlp…'
+                  : 'Inspecting available video and audio qualities via yt-dlp…'}
             </span>
           </div>
         ) : probeError ? (
@@ -758,34 +787,35 @@ export function VideoQualityDialog({
           </div>
         ) : probe ? (
           <div className="space-y-4">
-            <div className="border-border bg-background flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5">
+            {/* Media info header card */}
+            <div className="border-border bg-background/70 flex items-center gap-3 rounded-xl border p-3">
+              {probe.thumbnail ? (
+                <img
+                  src={probe.thumbnail}
+                  alt=""
+                  className="border-border h-11 w-11 shrink-0 rounded-lg border object-cover"
+                />
+              ) : (
+                <div className="border-border bg-card flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border">
+                  {isAudioOnlyMedia ? (
+                    <Music className="text-muted-foreground h-4 w-4" />
+                  ) : (
+                    <Film className="text-muted-foreground h-4 w-4" />
+                  )}
+                </div>
+              )}
               <div className="min-w-0 flex-1">
-                <div className="text-foreground truncate text-xs font-medium">{probe.title}</div>
-                <div className="text-muted-foreground mt-0.5 text-[11px]">
+                <div className="text-foreground truncate text-[13px] leading-snug font-medium">
+                  {probe.title}
+                </div>
+                <div className="text-muted-foreground mt-0.5 flex items-center gap-1.5 truncate text-[11px]">
                   {[probe.uploader, fmtDuration(probe.duration)].filter(Boolean).join(' · ') ||
                     'Ready to download'}
                 </div>
               </div>
-              <Select value={cookiesBrowser} onValueChange={handleCookieSourceChange}>
-                <SelectTrigger
-                  className="!h-7 w-auto min-w-28 text-[11px]"
-                  title="Cookie session source"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="auto">Auto</SelectItem>
-                  <SelectItem value="firefox">Firefox</SelectItem>
-                  <SelectItem value="edge">Microsoft Edge</SelectItem>
-                  <SelectItem value="brave">Brave</SelectItem>
-                  <SelectItem value="chrome">Google Chrome</SelectItem>
-                  <SelectItem value="file">Cookies.txt file…</SelectItem>
-                  <SelectItem value="none">No cookies</SelectItem>
-                </SelectContent>
-              </Select>
             </div>
 
-            {ffmpegMissing && (
+            {ffmpegMissing && !isAudioOnlyMedia && (
               <div className="border-border bg-background/70 flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs">
                 <span className="text-muted-foreground">
                   FFmpeg needed for 1080p/4K video+audio merging
@@ -804,51 +834,117 @@ export function VideoQualityDialog({
               </div>
             )}
 
-            <div className="max-h-52 space-y-1.5 overflow-y-auto pr-0.5">
-              {probe.formats.map((fmt) => {
+            {/* Format / Quality selector — compact 2-column card grid */}
+            {(() => {
+              const videoFormats = probe.formats.filter((f) => !f.is_audio_only);
+              const audioFormats = probe.formats.filter((f) => f.is_audio_only);
+              const firstSpansFull = videoFormats.length % 2 === 1;
+
+              const renderFormatCard = (fmt: VideoFormatOption, spanFull = false) => {
                 const active = fmt.format_id === selectedFormatId;
+                const sizeText = fmtSize(fmt.filesize);
                 return (
                   <button
                     key={fmt.format_id}
                     type="button"
                     onClick={() => setSelectedFormatId(fmt.format_id)}
-                    className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-xs transition-colors ${
+                    className={`group flex flex-col justify-between gap-1.5 rounded-lg border px-3 py-2.5 text-left transition-all ${
+                      spanFull ? 'col-span-2' : ''
+                    } ${
                       active
-                        ? 'border-white/40 bg-white/[0.08] text-white'
-                        : 'border-border bg-background text-muted-foreground hover:border-white/20 hover:text-white'
+                        ? 'border-white/50 bg-white/[0.09] text-white shadow-xs'
+                        : 'border-border bg-background/55 text-muted-foreground hover:border-white/25 hover:bg-white/[0.04] hover:text-white'
                     }`}
                   >
-                    <span className="flex items-center gap-2 font-medium">
-                      {fmt.is_audio_only ? (
-                        <Music className="h-3.5 w-3.5 shrink-0" />
-                      ) : (
-                        <Film className="h-3.5 w-3.5 shrink-0" />
-                      )}
-                      {fmt.label}
-                    </span>
-                    <span className="text-[11px] tabular-nums opacity-80">
-                      {[fmt.ext.toUpperCase(), fmtSize(fmt.filesize)].filter(Boolean).join(' · ')}
-                    </span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex min-w-0 items-center gap-2 text-xs font-medium">
+                        {fmt.is_audio_only ? (
+                          <Music
+                            className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-white' : 'opacity-70'}`}
+                          />
+                        ) : (
+                          <Film
+                            className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-white' : 'opacity-70'}`}
+                          />
+                        )}
+                        <span className="truncate">{fmt.label}</span>
+                      </span>
+                      <span
+                        className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                          active ? 'border-white' : 'border-muted-foreground/35'
+                        }`}
+                      >
+                        {active && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 pl-5 text-[10.5px] tabular-nums">
+                      <span
+                        className={`rounded px-1.5 py-0.5 font-mono text-[9.5px] font-medium ${
+                          active
+                            ? 'bg-white/15 text-white'
+                            : 'text-muted-foreground bg-white/[0.05]'
+                        }`}
+                      >
+                        {fmt.ext.toUpperCase()}
+                      </span>
+                      {sizeText && <span className="text-muted-foreground">{sizeText}</span>}
+                    </div>
                   </button>
                 );
-              })}
-            </div>
+              };
 
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              return (
+                <div className="space-y-3">
+                  {videoFormats.length > 0 && (
+                    <div className="space-y-1.5">
+                      <div className="text-muted-foreground px-0.5 text-[11px] font-medium">
+                        Video quality
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        {videoFormats.map((fmt, idx) =>
+                          renderFormatCard(fmt, idx === 0 && firstSpansFull),
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {audioFormats.length > 0 && (
+                    <div className="space-y-1.5">
+                      <div className="text-muted-foreground px-0.5 text-[11px] font-medium">
+                        {videoFormats.length > 0 ? 'Audio only' : 'Audio format'}
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        {audioFormats.map((fmt) =>
+                          renderFormatCard(fmt, audioFormats.length === 1),
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
+            {/* Destination & options */}
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <div>
-                <div className="text-muted-foreground mb-1 text-[11px]">Save folder</div>
+                <div className="text-muted-foreground mb-1.5 text-[11px] font-medium">
+                  Save folder
+                </div>
                 <div className="flex items-center gap-1.5">
                   <Input
                     value={saveDir}
                     onChange={(e) => setSaveDir(e.target.value)}
-                    placeholder="Default Downloads folder"
+                    placeholder={
+                      isAudioSelection ? 'danDown/audio (default)' : 'danDown/video (default)'
+                    }
                     className="bg-input border-border text-foreground placeholder:text-muted-foreground/70 h-8 min-w-0 flex-1 rounded-md border px-2.5 text-xs shadow-none focus-visible:ring-0"
                   />
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-8 px-2"
+                    className="h-8 shrink-0 px-2.5"
                     onClick={handleBrowseFolder}
                     title="Browse folder"
                   >
@@ -858,7 +954,7 @@ export function VideoQualityDialog({
               </div>
 
               <div>
-                <div className="text-muted-foreground mb-1 text-[11px]">Queue</div>
+                <div className="text-muted-foreground mb-1.5 text-[11px] font-medium">Queue</div>
                 <Select
                   value={targetQueueId || '__none__'}
                   onValueChange={(v) => setTargetQueueId(v === '__none__' ? '' : v)}
@@ -878,20 +974,48 @@ export function VideoQualityDialog({
               </div>
             </div>
 
-            <DialogFooter>
-              <Button type="button" variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
-                Cancel
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                disabled={submitting}
-                onClick={handleDownloadSingle}
-                className="bg-white text-black hover:bg-zinc-200"
-              >
-                {submitting ? 'Starting…' : 'Start Video Download'}
-              </Button>
-            </DialogFooter>
+            <div className="border-border/70 flex items-center justify-between gap-3 border-t pt-3">
+              <div className="flex items-center gap-2">
+                <KeyRound className="text-muted-foreground h-3.5 w-3.5 shrink-0" />
+                <span className="text-muted-foreground text-[11px]">Cookies</span>
+                <Select value={cookiesBrowser} onValueChange={handleCookieSourceChange}>
+                  <SelectTrigger
+                    className="!h-7 w-auto min-w-24 text-[11px]"
+                    title="Browser cookie session source"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="auto">Auto</SelectItem>
+                    <SelectItem value="firefox">Firefox</SelectItem>
+                    <SelectItem value="edge">Microsoft Edge</SelectItem>
+                    <SelectItem value="brave">Brave</SelectItem>
+                    <SelectItem value="chrome">Google Chrome</SelectItem>
+                    <SelectItem value="file">Cookies.txt…</SelectItem>
+                    <SelectItem value="none">None</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Button type="button" variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={submitting}
+                  onClick={handleDownloadSingle}
+                  className="bg-white text-black hover:bg-zinc-200"
+                >
+                  {submitting
+                    ? 'Starting…'
+                    : isAudioSelection
+                      ? 'Start Audio Download'
+                      : 'Start Video Download'}
+                </Button>
+              </div>
+            </div>
           </div>
         ) : null}
       </DialogContent>

@@ -99,10 +99,7 @@ static YTDLP_SEMAPHORE: Lazy<Arc<tokio::sync::Semaphore>> =
 
 /// Returns `(downloaded_bytes, total_bytes)` pairs for all active `yt-dlp` downloads.
 pub fn snapshot_active_progress() -> Vec<(u64, u64)> {
-    YTDLP_PROGRESS
-        .iter()
-        .map(|entry| *entry.value())
-        .collect()
+    YTDLP_PROGRESS.iter().map(|entry| *entry.value()).collect()
 }
 
 pub fn get_live_progress(download_id: i64) -> Option<(u64, u64)> {
@@ -110,8 +107,7 @@ pub fn get_live_progress(download_id: i64) -> Option<(u64, u64)> {
 }
 static FFMPEG_INSTALL_LOCK: Lazy<tokio::sync::Mutex<()>> =
     Lazy::new(|| tokio::sync::Mutex::new(()));
-static YTDLP_UPDATE_LOCK: Lazy<tokio::sync::Mutex<()>> =
-    Lazy::new(|| tokio::sync::Mutex::new(()));
+static YTDLP_UPDATE_LOCK: Lazy<tokio::sync::Mutex<()>> = Lazy::new(|| tokio::sync::Mutex::new(()));
 static LAST_YT_STRATEGY: Lazy<std::sync::RwLock<Option<(CookieArg, Option<String>)>>> =
     Lazy::new(|| std::sync::RwLock::new(None));
 
@@ -140,9 +136,35 @@ pub fn is_supported_video_site_url(raw_url: &str) -> bool {
     if let Some(ext) = Path::new(&path).extension().and_then(|e| e.to_str()) {
         if matches!(
             ext,
-            "mp4" | "mkv" | "webm" | "mov" | "avi" | "mp3" | "m4a" | "flac" | "wav" | "ogg"
-                | "m3u8" | "mpd" | "zip" | "rar" | "7z" | "tar" | "gz" | "iso" | "exe" | "msi"
-                | "dmg" | "deb" | "rpm" | "pdf" | "png" | "jpg" | "jpeg" | "webp" | "gif"
+            "mp4"
+                | "mkv"
+                | "webm"
+                | "mov"
+                | "avi"
+                | "mp3"
+                | "m4a"
+                | "flac"
+                | "wav"
+                | "ogg"
+                | "m3u8"
+                | "mpd"
+                | "zip"
+                | "rar"
+                | "7z"
+                | "tar"
+                | "gz"
+                | "iso"
+                | "exe"
+                | "msi"
+                | "dmg"
+                | "deb"
+                | "rpm"
+                | "pdf"
+                | "png"
+                | "jpg"
+                | "jpeg"
+                | "webp"
+                | "gif"
         ) {
             return false;
         }
@@ -186,9 +208,7 @@ pub fn is_supported_video_site_url(raw_url: &str) -> bool {
             .is_some_and(|seg| !seg.is_empty() && seg.chars().all(|c| c.is_ascii_digit()));
     }
     if host == "twitch.tv" || host.ends_with(".twitch.tv") {
-        return path.contains("/videos/")
-            || path.contains("/clip/")
-            || host.starts_with("clips.");
+        return path.contains("/videos/") || path.contains("/clip/") || host.starts_with("clips.");
     }
     if host == "reddit.com" || host.ends_with(".reddit.com") || host == "v.redd.it" {
         return host == "v.redd.it" || path.contains("/comments/");
@@ -309,7 +329,11 @@ pub fn find_ytdlp_binary(custom_path: Option<&str>) -> Option<PathBuf> {
         }
     }
 
-    let bin_name = if cfg!(windows) { "yt-dlp.exe" } else { "yt-dlp" };
+    let bin_name = if cfg!(windows) {
+        "yt-dlp.exe"
+    } else {
+        "yt-dlp"
+    };
 
     if let Some(dir) = app_bin_dir() {
         let managed = dir.join(bin_name);
@@ -476,7 +500,13 @@ fn has_firefox_profile() -> bool {
     {
         return std::env::var("APPDATA")
             .ok()
-            .map(|p| PathBuf::from(p).join("Mozilla").join("Firefox").join("Profiles").is_dir())
+            .map(|p| {
+                PathBuf::from(p)
+                    .join("Mozilla")
+                    .join("Firefox")
+                    .join("Profiles")
+                    .is_dir()
+            })
             .unwrap_or(false);
     }
     #[cfg(target_os = "macos")]
@@ -512,7 +542,11 @@ fn app_bin_dir() -> Option<PathBuf> {
 }
 
 fn find_ffmpeg_dir() -> Option<PathBuf> {
-    let bin_name = if cfg!(windows) { "ffmpeg.exe" } else { "ffmpeg" };
+    let bin_name = if cfg!(windows) {
+        "ffmpeg.exe"
+    } else {
+        "ffmpeg"
+    };
 
     if let Some(dir) = app_bin_dir() {
         if dir.join(bin_name).is_file() {
@@ -695,7 +729,10 @@ pub async fn install_ffmpeg() -> Result<String, String> {
 
     #[cfg(all(unix, not(target_os = "macos")))]
     {
-        Err("Install ffmpeg using your Linux package manager (e.g. `sudo apt install ffmpeg`).".to_string())
+        Err(
+            "Install ffmpeg using your Linux package manager (e.g. `sudo apt install ffmpeg`)."
+                .to_string(),
+        )
     }
 }
 
@@ -790,9 +827,14 @@ pub async fn update_ytdlp() -> Result<YtdlpStatusInfo, String> {
     } else {
         "yt-dlp"
     };
-    let target_name = if cfg!(windows) { "yt-dlp.exe" } else { "yt-dlp" };
+    let target_name = if cfg!(windows) {
+        "yt-dlp.exe"
+    } else {
+        "yt-dlp"
+    };
 
-    let bin_dir = app_bin_dir().ok_or_else(|| "Could not determine app data bin directory".to_string())?;
+    let bin_dir =
+        app_bin_dir().ok_or_else(|| "Could not determine app data bin directory".to_string())?;
     tokio::fs::create_dir_all(&bin_dir)
         .await
         .map_err(|e| format!("Failed creating bin directory: {e}"))?;
@@ -1265,6 +1307,8 @@ pub async fn probe_formats(
     let mut video_only_heights: BTreeMap<u64, u64> = BTreeMap::new();
     let mut muxed_heights: BTreeMap<u64, u64> = BTreeMap::new();
     let mut best_audio_size: Option<u64> = None;
+    let mut has_video_stream = false;
+    let mut best_audio_ext: Option<String> = None;
 
     if let Some(arr) = json.get("formats").and_then(Value::as_array) {
         let dur_secs = duration.unwrap_or(0.0);
@@ -1295,12 +1339,22 @@ pub async fn probe_formats(
             });
 
             if vcodec == "none" && acodec != "none" {
+                if let Some(ext_s) = fmt.get("ext").and_then(Value::as_str) {
+                    let lower_ext = ext_s.to_ascii_lowercase();
+                    if matches!(
+                        lower_ext.as_str(),
+                        "m4a" | "mp3" | "opus" | "ogg" | "flac" | "wav" | "aac"
+                    ) {
+                        best_audio_ext = Some(lower_ext);
+                    }
+                }
                 if let Some(sz) = size {
                     best_audio_size = Some(best_audio_size.map_or(sz, |cur| cur.max(sz)));
                 }
             }
 
             if vcodec != "none" {
+                has_video_stream = true;
                 if let Some(h) = fmt.get("height").and_then(Value::as_u64) {
                     let tier = match h {
                         2000.. => 2160,
@@ -1327,84 +1381,115 @@ pub async fn probe_formats(
         }
     }
 
-    let audio_pad = best_audio_size.unwrap_or(0);
-    let heights_to_emit = if ffmpeg_ok {
-        let mut combined = muxed_heights.clone();
-        for (h, sz) in video_only_heights {
-            let cur = combined.entry(h).or_insert(0);
-            *cur = (*cur).max(sz);
-        }
-        combined
-    } else if !muxed_heights.is_empty() {
-        muxed_heights
-    } else {
-        video_only_heights
-    };
+    let is_audio_only_media = !has_video_stream
+        || (muxed_heights.is_empty()
+            && video_only_heights.is_empty()
+            && is_audio_only_site_url(&webpage_url));
 
-    let best_tier_size = heights_to_emit
-        .values()
-        .next_back()
-        .copied()
-        .filter(|&sz| sz > 0)
-        .map(|sz| if ffmpeg_ok { sz.saturating_add(audio_pad) } else { sz });
+    let mut formats = Vec::new();
 
-    let mut formats = if ffmpeg_ok {
-        vec![VideoFormatOption {
-            format_id: "bv*+ba[ext=m4a]/bv*+ba/b".to_string(),
-            label: "Best Available (Auto)".to_string(),
-            ext: "mp4".to_string(),
-            filesize: best_tier_size,
-            is_audio_only: false,
-        }]
-    } else {
-        vec![VideoFormatOption {
-            format_id: "b[ext=mp4]/b".to_string(),
-            label: "Best Available (MP4)".to_string(),
-            ext: "mp4".to_string(),
-            filesize: best_tier_size,
-            is_audio_only: false,
-        }]
-    };
-
-    for (height, video_sz) in heights_to_emit.into_iter().rev() {
-        let label = match height {
-            2160 => "2160p (4K UHD)".to_string(),
-            1440 => "1440p (2K QHD)".to_string(),
-            1080 => "1080p (Full HD)".to_string(),
-            720 => "720p (HD)".to_string(),
-            480 => "480p (SD)".to_string(),
-            360 => "360p (Low)".to_string(),
-            other => format!("{other}p"),
-        };
-        let (format_id, estimated) = if ffmpeg_ok {
-            (
-                format!(
-                    "bv*[height<={height}]+ba[ext=m4a]/bv*[height<={height}]+ba/b[height<={height}]/b"
-                ),
-                (video_sz > 0).then_some(video_sz.saturating_add(audio_pad)),
-            )
+    if is_audio_only_media {
+        let primary_ext = if ffmpeg_ok {
+            "m4a".to_string()
         } else {
-            (
-                format!("b[height<={height}][ext=mp4]/b[height<={height}]/b"),
-                (video_sz > 0).then_some(video_sz),
-            )
+            best_audio_ext.unwrap_or_else(|| "m4a".to_string())
         };
         formats.push(VideoFormatOption {
-            format_id,
-            label,
-            ext: "mp4".to_string(),
-            filesize: estimated,
-            is_audio_only: false,
+            format_id: "ba/b".to_string(),
+            label: format!("Best Audio ({})", primary_ext.to_ascii_uppercase()),
+            ext: primary_ext,
+            filesize: best_audio_size,
+            is_audio_only: true,
+        });
+        if ffmpeg_ok {
+            formats.push(VideoFormatOption {
+                format_id: "ba/b#mp3".to_string(),
+                label: "High Quality Audio (MP3 320 kbps)".to_string(),
+                ext: "mp3".to_string(),
+                filesize: best_audio_size,
+                is_audio_only: true,
+            });
+        }
+    } else {
+        let audio_pad = best_audio_size.unwrap_or(0);
+        let heights_to_emit = if ffmpeg_ok {
+            let mut combined = muxed_heights.clone();
+            for (h, sz) in video_only_heights {
+                let cur = combined.entry(h).or_insert(0);
+                *cur = (*cur).max(sz);
+            }
+            combined
+        } else if !muxed_heights.is_empty() {
+            muxed_heights
+        } else {
+            video_only_heights
+        };
+
+        let best_tier_size = heights_to_emit
+            .values()
+            .next_back()
+            .copied()
+            .filter(|&sz| sz > 0)
+            .map(|sz| if ffmpeg_ok { sz.saturating_add(audio_pad) } else { sz });
+
+        if ffmpeg_ok {
+            formats.push(VideoFormatOption {
+                format_id: "bv*+ba[ext=m4a]/bv*+ba/b".to_string(),
+                label: "Best Available (Auto)".to_string(),
+                ext: "mp4".to_string(),
+                filesize: best_tier_size,
+                is_audio_only: false,
+            });
+        } else {
+            formats.push(VideoFormatOption {
+                format_id: "b[ext=mp4]/b".to_string(),
+                label: "Best Available (MP4)".to_string(),
+                ext: "mp4".to_string(),
+                filesize: best_tier_size,
+                is_audio_only: false,
+            });
+        }
+
+        for (height, video_sz) in heights_to_emit.into_iter().rev() {
+            let label = match height {
+                2160 => "2160p (4K UHD)".to_string(),
+                1440 => "1440p (2K QHD)".to_string(),
+                1080 => "1080p (Full HD)".to_string(),
+                720 => "720p (HD)".to_string(),
+                480 => "480p (SD)".to_string(),
+                360 => "360p (Low)".to_string(),
+                other => format!("{other}p"),
+            };
+            let (format_id, estimated) = if ffmpeg_ok {
+                (
+                    format!(
+                        "bv*[height<={height}]+ba[ext=m4a]/bv*[height<={height}]+ba/b[height<={height}]/b"
+                    ),
+                    (video_sz > 0).then_some(video_sz.saturating_add(audio_pad)),
+                )
+            } else {
+                (
+                    format!("b[height<={height}][ext=mp4]/b[height<={height}]/b"),
+                    (video_sz > 0).then_some(video_sz),
+                )
+            };
+            formats.push(VideoFormatOption {
+                format_id,
+                label,
+                ext: "mp4".to_string(),
+                filesize: estimated,
+                is_audio_only: false,
+            });
+        }
+
+        formats.push(VideoFormatOption {
+            format_id: "ba/b".to_string(),
+            label: "Audio Only (Best)".to_string(),
+            ext: "m4a".to_string(),
+            filesize: best_audio_size,
+            is_audio_only: true,
         });
     }
-
-    formats.push(VideoFormatOption {
-        format_id: "ba/b".to_string(),
-        label: "Audio Only (Best)".to_string(),
-        ext: "m4a".to_string(),
-        filesize: best_audio_size,
-        is_audio_only: true,
-    });
 
     Ok(VideoProbeInfo {
         title,
@@ -1586,15 +1671,14 @@ pub async fn probe_playlist(
                 .map(str::trim)
                 .unwrap_or("");
 
-            let entry_url = if raw_entry_url.starts_with("http://")
-                || raw_entry_url.starts_with("https://")
-            {
-                raw_entry_url.to_string()
-            } else if is_yt && !id.starts_with("item_") {
-                format!("https://www.youtube.com/watch?v={id}")
-            } else {
-                continue;
-            };
+            let entry_url =
+                if raw_entry_url.starts_with("http://") || raw_entry_url.starts_with("https://") {
+                    raw_entry_url.to_string()
+                } else if is_yt && !id.starts_with("item_") {
+                    format!("https://www.youtube.com/watch?v={id}")
+                } else {
+                    continue;
+                };
 
             let thumb = item
                 .get("thumbnail")
@@ -1923,6 +2007,25 @@ pub async fn resume_ytdlp_download(download_id: i64) -> Result<(), String> {
     .await
 }
 
+fn is_audio_only_site_url(raw_url: &str) -> bool {
+    let lower = raw_url.trim().to_ascii_lowercase();
+    lower.contains("soundcloud.com/")
+        || lower.contains("on.soundcloud.com/")
+        || lower.contains("bandcamp.com/")
+        || lower.contains("mixcloud.com/")
+        || lower.contains("audiomack.com/")
+}
+
+fn has_known_media_extension(name: &str) -> bool {
+    let Some(ext) = Path::new(name).extension().and_then(|s| s.to_str()) else {
+        return false;
+    };
+    matches!(
+        ext.to_ascii_lowercase().as_str(),
+        "mp4" | "mkv" | "webm" | "mov" | "m4a" | "mp3" | "opus" | "ogg" | "flac" | "wav" | "aac"
+    )
+}
+
 #[allow(clippy::too_many_arguments)]
 pub async fn start_ytdlp_download_with_pause(
     url: String,
@@ -1944,31 +2047,49 @@ pub async fn start_ytdlp_download_with_pause(
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty());
 
-    let effective_format = if format_id.trim().is_empty() || format_id.trim().eq_ignore_ascii_case("auto") {
-        if has_ffmpeg() {
-            "bv*+ba[ext=m4a]/bv*+ba/b".to_string()
+    let effective_format =
+        if format_id.trim().is_empty() || format_id.trim().eq_ignore_ascii_case("auto") {
+            if is_audio_only_site_url(&url) {
+                "ba/b".to_string()
+            } else if has_ffmpeg() {
+                "bv*+ba[ext=m4a]/bv*+ba/b".to_string()
+            } else {
+                "b[ext=mp4]/b".to_string()
+            }
         } else {
-            "b[ext=mp4]/b".to_string()
-        }
+            format_id.trim().to_string()
+        };
+
+    let is_mp3 = effective_format.ends_with("#mp3");
+    let is_audio = is_mp3
+        || effective_format.starts_with("bestaudio")
+        || effective_format.starts_with("ba")
+        || is_audio_only_site_url(&url);
+    let ext = if is_mp3 {
+        "mp3"
+    } else if is_audio {
+        "m4a"
     } else {
-        format_id.trim().to_string()
+        "mp4"
     };
 
-    let is_audio = effective_format.starts_with("bestaudio") || effective_format.starts_with("ba");
-    let ext = if is_audio { "m4a" } else { "mp4" };
-
     // Ignore generic URL path segments like "watch" / "reel" / "reels" so yt-dlp resolves the true video title.
-    let explicit_title = title
-        .as_deref()
-        .map(sanitize_file_name)
-        .filter(|s| {
-            let l = s.to_ascii_lowercase();
-            !l.is_empty()
-                && !matches!(
-                    l.as_str(),
-                    "watch" | "video" | "reel" | "reels" | "shorts" | "playlist" | "p" | "tv" | "status"
-                )
-        });
+    let explicit_title = title.as_deref().map(sanitize_file_name).filter(|s| {
+        let l = s.to_ascii_lowercase();
+        !l.is_empty()
+            && !matches!(
+                l.as_str(),
+                "watch"
+                    | "video"
+                    | "reel"
+                    | "reels"
+                    | "shorts"
+                    | "playlist"
+                    | "p"
+                    | "tv"
+                    | "status"
+            )
+    });
     let auto_title = explicit_title.is_none();
 
     let stem = explicit_title.unwrap_or_else(|| {
@@ -1981,7 +2102,7 @@ pub async fn start_ytdlp_download_with_pause(
             .filter(|s| !s.is_empty())
             .unwrap_or_else(|| "video".to_string())
     });
-    let desired_name = if Path::new(&stem).extension().is_some() {
+    let desired_name = if has_known_media_extension(&stem) {
         stem
     } else {
         format!("{stem}.{ext}")
@@ -2002,7 +2123,9 @@ pub async fn start_ytdlp_download_with_pause(
         chunk_count: 1,
         file_path: file_path.clone(),
         file_name,
-        content_type: if is_audio {
+        content_type: if is_mp3 {
+            "audio/mpeg".to_string()
+        } else if is_audio {
             "audio/mp4".to_string()
         } else {
             "video/mp4".to_string()
@@ -2207,9 +2330,20 @@ async fn spawn_ytdlp_worker(
                 .is_some_and(|s| s.contains("web_safari"));
             let is_hls_client = is_web_safari
                 || active_client.as_deref().is_some_and(|s| s.contains("ios"));
-            let is_audio_req = active_format.starts_with("bestaudio") || active_format.starts_with("ba");
+            let is_mp3_req = active_format.ends_with("#mp3");
+            let ytdlp_format_expr = active_format
+                .strip_suffix("#mp3")
+                .unwrap_or(&active_format);
+            let is_audio_req = is_mp3_req
+                || ytdlp_format_expr.starts_with("bestaudio")
+                || ytdlp_format_expr.starts_with("ba")
+                || is_audio_only_site_url(&url);
             let concurrent_frags = if is_yt {
-                if is_hls_client { "1" } else { "2" }
+                if is_hls_client {
+                    "1"
+                } else {
+                    "2"
+                }
             } else {
                 "8"
             };
@@ -2251,7 +2385,7 @@ async fn spawn_ytdlp_worker(
                 "-N",
                 concurrent_frags,
                 "-f",
-                &active_format,
+                ytdlp_format_expr,
             ]);
 
             if is_yt {
@@ -2289,7 +2423,9 @@ async fn spawn_ytdlp_worker(
             if let Some(ff_dir) = &ffmpeg_dir {
                 cmd.arg("--ffmpeg-location").arg(ff_dir);
             }
-            if is_audio_req && ffmpeg_dir.is_some() {
+            if is_mp3_req && ffmpeg_dir.is_some() {
+                cmd.args(["-x", "--audio-format", "mp3", "--audio-quality", "0"]);
+            } else if is_audio_req && ffmpeg_dir.is_some() {
                 cmd.args(["-x", "--audio-format", "m4a"]);
             } else if !is_audio_req && ffmpeg_dir.is_some() {
                 cmd.args([
@@ -2511,7 +2647,8 @@ async fn spawn_ytdlp_worker(
                             0 => {
                                 active_cookie = CookieArg::None;
                                 active_format = relaxed_fmt.to_string();
-                                active_client = Some("youtube:player_client=android_vr".to_string());
+                                active_client =
+                                    Some("youtube:player_client=android_vr".to_string());
                                 use_ffmpeg_hls = false;
                                 use_impersonate = None;
                             }
@@ -2522,7 +2659,8 @@ async fn spawn_ytdlp_worker(
                                     initial_cookie.clone()
                                 };
                                 active_format = relaxed_fmt.to_string();
-                                active_client = Some("youtube:player_client=web_safari".to_string());
+                                active_client =
+                                    Some("youtube:player_client=web_safari".to_string());
                                 use_ffmpeg_hls = false;
                                 use_impersonate = None;
                             }
@@ -2542,12 +2680,14 @@ async fn spawn_ytdlp_worker(
                             || lower.contains("merge")
                             || lower.contains("postprocess")
                         {
-                            active_format = if ffmpeg_dir.is_some() {
-                                "bv*[vcodec^=avc1]+ba[ext=m4a]/bv*+ba[ext=m4a]/bv*+ba/b[ext=mp4]/b"
-                                    .to_string()
-                            } else {
-                                "b[ext=mp4]/b".to_string()
-                            };
+                            if !is_audio_req {
+                                active_format = if ffmpeg_dir.is_some() {
+                                    "bv*[vcodec^=avc1]+ba[ext=m4a]/bv*+ba[ext=m4a]/bv*+ba/b[ext=mp4]/b"
+                                        .to_string()
+                                } else {
+                                    "b[ext=mp4]/b".to_string()
+                                };
+                            }
                         }
                     }
                 }
@@ -2651,19 +2791,43 @@ mod tests {
 
     #[test]
     fn recognizes_video_and_playlist_urls_without_catching_direct_files() {
-        assert!(is_supported_video_site_url("https://www.instagram.com/reels/DhlaIH5uGiI/"));
-        assert!(is_supported_video_site_url("https://www.instagram.com/reel/abc123/"));
-        assert!(is_supported_video_site_url("https://www.youtube.com/watch?v=dQw4w9WgXcQ"));
-        assert!(is_supported_video_site_url("https://www.youtube.com/playlist?list=PL12345"));
+        assert!(is_supported_video_site_url(
+            "https://www.instagram.com/reels/DhlaIH5uGiI/"
+        ));
+        assert!(is_supported_video_site_url(
+            "https://www.instagram.com/reel/abc123/"
+        ));
+        assert!(is_supported_video_site_url(
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+        ));
+        assert!(is_supported_video_site_url(
+            "https://www.youtube.com/playlist?list=PL12345"
+        ));
         assert!(is_supported_video_site_url("https://youtu.be/dQw4w9WgXcQ"));
-        assert!(is_supported_video_site_url("https://www.tiktok.com/@user/video/7123456789"));
-        assert!(is_supported_video_site_url("https://x.com/user/status/1234567890"));
-        assert!(!is_supported_video_site_url("https://cdn.example.com/archive.rar"));
-        assert!(!is_supported_video_site_url("https://cdn.example.com/movie.mp4"));
+        assert!(is_supported_video_site_url(
+            "https://www.tiktok.com/@user/video/7123456789"
+        ));
+        assert!(is_supported_video_site_url(
+            "https://x.com/user/status/1234567890"
+        ));
+        assert!(!is_supported_video_site_url(
+            "https://cdn.example.com/archive.rar"
+        ));
+        assert!(!is_supported_video_site_url(
+            "https://cdn.example.com/movie.mp4"
+        ));
 
-        assert!(is_playlist_url("https://www.youtube.com/playlist?list=PL12345"));
-        assert!(is_playlist_url("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL12345"));
-        assert!(!is_playlist_url("https://www.youtube.com/watch?v=dQw4w9WgXcQ"));
-        assert!(!is_playlist_url("https://www.instagram.com/reels/DhlaIH5uGiI/"));
+        assert!(is_playlist_url(
+            "https://www.youtube.com/playlist?list=PL12345"
+        ));
+        assert!(is_playlist_url(
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL12345"
+        ));
+        assert!(!is_playlist_url(
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+        ));
+        assert!(!is_playlist_url(
+            "https://www.instagram.com/reels/DhlaIH5uGiI/"
+        ));
     }
 }
