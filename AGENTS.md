@@ -22,7 +22,7 @@ A version upgrade is **NEVER complete** until the desktop app, GitHub Release, `
   1. `git pull --rebase origin main`
   2. `pnpm sync:releases` (updates `data/releases.json` with `v<semver>` assets, sizes, URLs, and changelog entry)
   3. Inspect `data/releases.json` to ensure the new `v<semver>` changelog entry has clear, accurate `summary` and `highlights`, and that `chromeStoreUrl` and `firefoxStoreUrl` are intact.
-  4. Run `pnpm build` and confirm all static routes compile with zero errors.
+  4. Run `pnpm build` and confirm all static routes (including `/sitemap.xml` and JSON-LD `softwareVersion`/`dateModified`) compile with zero errors.
   5. Commit and push to `origin main`, then verify `https://dandown.tech` serves `v<semver>` (and `/changelog` lists `v<semver>`).
 
 ### 3. Homebrew Tap (`C:\Users\dani1\homebrew-tap` -> `DanialZaree/homebrew-tap`)
