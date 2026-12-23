@@ -61,6 +61,17 @@ export default function DownloadBar({
   }, [form, url]);
 
   useEffect(() => {
+    try {
+      const pending = window.sessionStorage.getItem('danDown_pending_video_dialog_url');
+      if (pending) {
+        window.sessionStorage.removeItem('danDown_pending_video_dialog_url');
+        setVideoProbeUrl(pending);
+        setVideoDialogOpen(true);
+      }
+    } catch {
+      // ignore storage errors
+    }
+
     if (typeof window === 'undefined' || !('__TAURI_INTERNALS__' in window)) {
       return undefined;
     }

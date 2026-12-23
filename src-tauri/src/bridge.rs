@@ -741,16 +741,48 @@ async fn handle_connection(mut stream: TcpStream) {
 
                     let start_paused = payload.start_paused.unwrap_or(false);
 
-                    // Route video/social pages (YouTube, Instagram Reels, TikTok, X, Twitch, etc.)
+                    // Route video/audio pages (YouTube, SoundCloud, Instagram Reels, TikTok, X, Twitch, etc.)
                     // through yt-dlp so they always download as playable media instead of raw HTML.
                     if crate::ytdlp::is_supported_video_site_url(&payload.url) {
-                        let fmt = payload
+                        let explicit_fmt = payload
                             .format_id
                             .as_deref()
                             .map(str::trim)
-                            .filter(|s| !s.is_empty())
-                            .unwrap_or("auto")
-                            .to_string();
+                            .filter(|s| !s.is_empty() && !s.eq_ignore_ascii_case("auto"));
+                        let show_dialog = APP_DEFAULTS
+                            .read()
+                            .map(|d| d.ext_show_popup)
+                            .unwrap_or(true);
+
+                        // When no explicit quality was chosen and capture confirmation is enabled,
+                        // bring danDown to the foreground and open the quality/audio options dialog
+                        // instead of silently downloading a default MP4 in the background.
+                        if explicit_fmt.is_none() && !start_paused && show_dialog {
+                            use tauri::Manager;
+                            let target_url = payload.url.trim().to_string();
+                            let handle = Registry::get_state().app_handle.clone();
+                            let main_handle = handle.clone();
+                            let _ = handle.run_on_main_thread(move || {
+                                if let Some(win) = main_handle.get_webview_window("main") {
+                                    let _ = win.set_skip_taskbar(false);
+                                    let _ = win.show();
+                                    let _ = win.unminimize();
+                                    let _ = win.set_focus();
+                                }
+                            });
+                            crate::emitter::Emitter::emit_event("open_video_dialog", target_url);
+                            let _ = write_json(
+                                &mut stream,
+                                200,
+                                true,
+                                "Opened media options in danDown",
+                                None,
+                            )
+                            .await;
+                            return;
+                        }
+
+                        let fmt = explicit_fmt.unwrap_or("auto").to_string();
                         match crate::ytdlp::start_ytdlp_download_with_pause(
                             payload.url,
                             fmt,
@@ -771,9 +803,9 @@ async fn handle_connection(mut stream: TcpStream) {
                                     200,
                                     true,
                                     if start_paused {
-                                        "Video queued for later"
+                                        "Media queued for later"
                                     } else {
-                                        "Video download started in danDown"
+                                        "Media download started in danDown"
                                     },
                                     Some(download_id),
                                 )

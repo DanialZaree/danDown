@@ -1,6 +1,7 @@
 'use client';
 
 import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import {
   ExternalLink,
@@ -156,6 +157,25 @@ export default function AppSidebar() {
       window.removeEventListener(UPDATE_STATUS_EVENT, onUpdateStatus);
     };
   }, []);
+
+  useEffect(() => {
+    if (pathname === '/' || typeof window === 'undefined' || !('__TAURI_INTERNALS__' in window)) {
+      return undefined;
+    }
+    const unlisten = listen<string>('open_video_dialog', (ev) => {
+      const target = String(ev.payload || '').trim();
+      if (!target) return;
+      try {
+        window.sessionStorage.setItem('danDown_pending_video_dialog_url', target);
+      } catch {
+        // ignore storage errors
+      }
+      router.push('/');
+    });
+    return () => {
+      unlisten.then((fn) => fn());
+    };
+  }, [pathname, router]);
 
   useEffect(() => {
     if (creatingQueue) {
