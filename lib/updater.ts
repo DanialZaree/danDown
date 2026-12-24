@@ -3,9 +3,10 @@
 import { getVersion } from '@tauri-apps/api/app';
 import { arch, type as osType } from '@tauri-apps/plugin-os';
 
+export const DANDOWN_VERSION_ENDPOINT = 'https://dandown.tech/version.json';
 export const GITHUB_LATEST_RELEASE_API =
-  'https://api.github.com/repos/DanialZaree/downdan/releases/latest';
-export const GITHUB_RELEASES_PAGE = 'https://github.com/DanialZaree/downdan/releases/latest';
+  'https://api.github.com/repos/DanialZaree/danDown/releases/latest';
+export const GITHUB_RELEASES_PAGE = 'https://github.com/DanialZaree/danDown/releases/latest';
 const SESSION_CACHE_KEY = 'danDown_update_check_v1';
 const CACHE_TTL_MS = 15 * 60 * 1000;
 export const UPDATE_STATUS_EVENT = 'danDown-update-status';
@@ -149,55 +150,98 @@ export async function checkForAppUpdates(options?: {
     }
   }
 
-  const res = await fetch(GITHUB_LATEST_RELEASE_API, {
-    headers: { Accept: 'application/vnd.github+json' },
-  });
-  if (res.status === 404) {
-    const fallback: UpdateCheckResult = {
-      currentVersion,
-      latestVersion: currentVersion,
-      hasUpdate: false,
-      releaseUrl: GITHUB_RELEASES_PAGE,
-      releaseNotes: '',
-      publishedAt: null,
-      asset: null,
-    };
-    if (typeof window !== 'undefined') {
-      try {
-        window.sessionStorage.setItem(
-          SESSION_CACHE_KEY,
-          JSON.stringify({ ts: Date.now(), data: fallback }),
-        );
-        window.dispatchEvent(
-          new CustomEvent<UpdateCheckResult>(UPDATE_STATUS_EVENT, { detail: fallback }),
-        );
-      } catch {
-        // ignore sessionStorage write issues
+  let latestVersion = '';
+  let releaseUrl = GITHUB_RELEASES_PAGE;
+  let releaseNotes = '';
+  let publishedAt: string | null = null;
+  let assets: ReleaseAsset[] = [];
+
+  // Prefer dandown.tech/version.json (fast CDN, avoids GitHub API rate limits)
+  let fetchedPrimary = false;
+  try {
+    const primaryRes = await fetch(DANDOWN_VERSION_ENDPOINT, {
+      cache: 'no-store',
+      headers: { Accept: 'application/json' },
+    });
+    if (primaryRes.ok) {
+      const data = (await primaryRes.json()) as {
+        version?: string;
+        tag?: string;
+        releaseUrl?: string;
+        releaseNotes?: string;
+        publishedAt?: string | null;
+        assets?: ReleaseAsset[];
+      };
+      const parsedVer = (data.version || data.tag || '').replace(/^[vV]/, '').trim();
+      if (parsedVer) {
+        latestVersion = parsedVer;
+        releaseUrl = data.releaseUrl || GITHUB_RELEASES_PAGE;
+        releaseNotes = data.releaseNotes || '';
+        publishedAt = data.publishedAt ?? null;
+        assets = Array.isArray(data.assets) ? data.assets : [];
+        fetchedPrimary = true;
       }
     }
-    return fallback;
-  }
-  if (!res.ok) {
-    throw new Error(`GitHub Releases returned HTTP ${res.status}`);
+  } catch {
+    // Fall back to GitHub Releases API below
   }
 
-  const json = (await res.json()) as {
-    tag_name?: string;
-    html_url?: string;
-    body?: string;
-    published_at?: string;
-    assets?: ReleaseAsset[];
-  };
+  if (!fetchedPrimary) {
+    const res = await fetch(GITHUB_LATEST_RELEASE_API, {
+      headers: { Accept: 'application/vnd.github+json' },
+    });
+    if (res.status === 404) {
+      const fallback: UpdateCheckResult = {
+        currentVersion,
+        latestVersion: currentVersion,
+        hasUpdate: false,
+        releaseUrl: GITHUB_RELEASES_PAGE,
+        releaseNotes: '',
+        publishedAt: null,
+        asset: null,
+      };
+      if (typeof window !== 'undefined') {
+        try {
+          window.sessionStorage.setItem(
+            SESSION_CACHE_KEY,
+            JSON.stringify({ ts: Date.now(), data: fallback }),
+          );
+          window.dispatchEvent(
+            new CustomEvent<UpdateCheckResult>(UPDATE_STATUS_EVENT, { detail: fallback }),
+          );
+        } catch {
+          // ignore sessionStorage write issues
+        }
+      }
+      return fallback;
+    }
+    if (!res.ok) {
+      throw new Error(`GitHub Releases returned HTTP ${res.status}`);
+    }
 
-  const latestVersion = (json.tag_name || '').replace(/^[vV]/, '') || currentVersion;
+    const json = (await res.json()) as {
+      tag_name?: string;
+      html_url?: string;
+      body?: string;
+      published_at?: string;
+      assets?: ReleaseAsset[];
+    };
+
+    latestVersion = (json.tag_name || '').replace(/^[vV]/, '') || currentVersion;
+    releaseUrl = json.html_url || GITHUB_RELEASES_PAGE;
+    releaseNotes = json.body || '';
+    publishedAt = json.published_at || null;
+    assets = json.assets || [];
+  }
+
   const result: UpdateCheckResult = {
     currentVersion,
-    latestVersion,
-    hasUpdate: compareSemver(currentVersion, latestVersion) < 0,
-    releaseUrl: json.html_url || GITHUB_RELEASES_PAGE,
-    releaseNotes: json.body || '',
-    publishedAt: json.published_at || null,
-    asset: pickPlatformAsset(json.assets || []),
+    latestVersion: latestVersion || currentVersion,
+    hasUpdate: compareSemver(currentVersion, latestVersion || currentVersion) < 0,
+    releaseUrl,
+    releaseNotes,
+    publishedAt,
+    asset: pickPlatformAsset(assets),
   };
 
   if (typeof window !== 'undefined') {

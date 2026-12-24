@@ -16,14 +16,14 @@ A version upgrade is **NEVER complete** until the desktop app, GitHub Release, `
   3. `git tag v<semver> && git push origin v<semver>`
 - **Verify CI**: Wait for `.github/workflows/release.yml` on tag `v<semver>` to finish with `conclusion: success` and confirm the GitHub Release `v<semver>` is published with all installers (`.exe`, `.msi`, `_aarch64.dmg`, `_x64.dmg`, `.AppImage`, `.deb`, `.rpm`), extension zips, and `SHA256SUMS.txt`.
 
-### 2. Website & Changelog (`C:\Users\dani1\danDown` -> `DanialZaree/dandownSite` / `dandown.tech`)
+### 2. Website, Changelog & `version.json` (`C:\Users\dani1\danDown` -> `DanialZaree/dandownSite` / `dandown.tech`)
 
 - Do **not** assume the automated dispatch or hourly cron ran — always sync and verify directly after the GitHub Release is published:
   1. `git pull --rebase origin main`
-  2. `pnpm sync:releases` (updates `data/releases.json` with `v<semver>` assets, sizes, URLs, and changelog entry)
-  3. Inspect `data/releases.json` to ensure the new `v<semver>` changelog entry has clear, accurate `summary` and `highlights`, and that `chromeStoreUrl` and `firefoxStoreUrl` are intact.
+  2. `pnpm sync:releases` (updates **both** `data/releases.json` and `public/version.json` with `v<semver>` assets, sizes, URLs, and changelog entry)
+  3. Inspect `data/releases.json` to ensure the new `v<semver>` changelog entry has clear, accurate `summary` and `highlights`, and that `chromeStoreUrl` and `firefoxStoreUrl` are intact. Confirm `public/version.json` matches `"version": "<semver>"` and includes all desktop installer assets.
   4. Run `pnpm build` and confirm all static routes (including `/sitemap.xml` and JSON-LD `softwareVersion`/`dateModified`) compile with zero errors.
-  5. Commit and push to `origin main`, then verify `https://dandown.tech` serves `v<semver>` (and `/changelog` lists `v<semver>`).
+  5. Commit and push both `data/releases.json` and `public/version.json` to `origin main`, then verify `https://dandown.tech` serves `v<semver>`, `/changelog` lists `v<semver>`, and `https://dandown.tech/version.json` returns `"version": "<semver>"`.
 
 ### 3. Homebrew Tap (`C:\Users\dani1\homebrew-tap` -> `DanialZaree/homebrew-tap`)
 
