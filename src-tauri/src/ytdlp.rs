@@ -1192,19 +1192,16 @@ pub async fn probe_formats(
             "--no-playlist",
             "--no-warnings",
             "--socket-timeout",
-            "12",
+            "8",
             "--retries",
             "1",
             "--extractor-retries",
-            "2",
+            "1",
             "--retry-sleep",
             "1",
             "--skip-download",
         ]);
         cmd.args(&js_args);
-        if let Some(ff_dir) = &ffmpeg_dir {
-            cmd.arg("--ffmpeg-location").arg(ff_dir);
-        }
         if let Some(ref ea) = extractor_args {
             cmd.args(["--extractor-args", ea]);
         }
@@ -1216,7 +1213,7 @@ pub async fn probe_formats(
             .kill_on_drop(true);
         configure_no_window(&mut cmd);
 
-        let output = match tokio::time::timeout(Duration::from_secs(45), cmd.output()).await {
+        let output = match tokio::time::timeout(Duration::from_secs(20), cmd.output()).await {
             Ok(Ok(out)) => out,
             Ok(Err(e)) => return Err(format!("Failed to run yt-dlp: {e}")),
             Err(_) => {
@@ -1304,9 +1301,11 @@ pub async fn probe_formats(
     }
 
     let ffmpeg_ok = ffmpeg_dir.is_some();
-    let mut video_only_heights: BTreeMap<u64, u64> = BTreeMap::new();
-    let mut muxed_heights: BTreeMap<u64, u64> = BTreeMap::new();
-    let mut best_audio_size: Option<u64> = None;
+    // Track (priority, size_bytes) per resolution tier so we match the exact H.264/MP4 stream
+    // yt-dlp actually selects instead of blindly taking the largest VP9/AV1/bitrate-overestimated format.
+    let mut video_only_heights: BTreeMap<u64, (u8, u64)> = BTreeMap::new();
+    let mut muxed_heights: BTreeMap<u64, (u8, u64)> = BTreeMap::new();
+    let mut best_audio_size: Option<(u8, u64)> = None;
     let mut has_video_stream = false;
     let mut best_audio_ext: Option<String> = None;
 
@@ -1315,15 +1314,13 @@ pub async fn probe_formats(
         for fmt in arr {
             let vcodec = fmt.get("vcodec").and_then(Value::as_str).unwrap_or("none");
             let acodec = fmt.get("acodec").and_then(Value::as_str).unwrap_or("none");
-            let direct_size = fmt
-                .get("filesize")
-                .or_else(|| fmt.get("filesize_approx"))
+            let ext_str = fmt.get("ext").and_then(Value::as_str).unwrap_or("");
+            let exact_size = fmt.get("filesize").and_then(Value::as_u64).filter(|&s| s > 0);
+            let approx_size = fmt
+                .get("filesize_approx")
                 .and_then(Value::as_u64)
                 .filter(|&s| s > 0);
-            let size = direct_size.or_else(|| {
-                if dur_secs <= 0.0 {
-                    return None;
-                }
+            let bitrate_size = if exact_size.is_none() && approx_size.is_none() && dur_secs > 0.0 {
                 let kbps = fmt
                     .get("tbr")
                     .and_then(Value::as_f64)
@@ -1333,23 +1330,43 @@ pub async fn probe_formats(
                         let abr = fmt.get("abr").and_then(Value::as_f64).unwrap_or(0.0);
                         let sum = vbr + abr;
                         (sum > 0.0).then_some(sum)
-                    })?;
-                let approx = ((kbps * 1000.0 / 8.0) * dur_secs).round() as u64;
-                (approx > 0).then_some(approx)
-            });
+                    });
+                kbps.and_then(|r| {
+                    let approx = ((r * 1000.0 / 8.0) * dur_secs).round() as u64;
+                    (approx > 0).then_some(approx)
+                })
+            } else {
+                None
+            };
+
+            let (size_opt, is_exact) = match (exact_size, approx_size, bitrate_size) {
+                (Some(s), _, _) => (Some(s), true),
+                (None, Some(s), _) => (Some(s), false),
+                (None, None, Some(s)) => (Some(s), false),
+                _ => (None, false),
+            };
 
             if vcodec == "none" && acodec != "none" {
-                if let Some(ext_s) = fmt.get("ext").and_then(Value::as_str) {
-                    let lower_ext = ext_s.to_ascii_lowercase();
-                    if matches!(
-                        lower_ext.as_str(),
-                        "m4a" | "mp3" | "opus" | "ogg" | "flac" | "wav" | "aac"
-                    ) {
-                        best_audio_ext = Some(lower_ext);
-                    }
+                let lower_ext = ext_str.to_ascii_lowercase();
+                if matches!(
+                    lower_ext.as_str(),
+                    "m4a" | "mp3" | "opus" | "ogg" | "flac" | "wav" | "aac"
+                ) {
+                    best_audio_ext = Some(lower_ext.clone());
                 }
-                if let Some(sz) = size {
-                    best_audio_size = Some(best_audio_size.map_or(sz, |cur| cur.max(sz)));
+                if let Some(sz) = size_opt {
+                    let is_aac_m4a = lower_ext == "m4a" || acodec.starts_with("mp4a");
+                    let prio: u8 = match (is_exact, is_aac_m4a) {
+                        (true, true) => 4,
+                        (true, false) => 3,
+                        (false, true) => 2,
+                        (false, false) => 1,
+                    };
+                    best_audio_size = match best_audio_size {
+                        Some((cur_p, cur_s)) if cur_p > prio => Some((cur_p, cur_s)),
+                        Some((cur_p, cur_s)) if cur_p == prio => Some((prio, cur_s.max(sz))),
+                        _ => Some((prio, sz)),
+                    };
                 }
             }
 
@@ -1371,15 +1388,31 @@ pub async fn probe_formats(
                         } else {
                             &mut video_only_heights
                         };
-                        let cur = target_map.entry(tier).or_insert(0);
-                        if let Some(sz) = size {
-                            *cur = (*cur).max(sz);
+                        let is_h264_mp4 = vcodec.starts_with("avc1")
+                            || vcodec.starts_with("h264")
+                            || ext_str.eq_ignore_ascii_case("mp4");
+                        let cur = target_map.entry(tier).or_insert((0, 0));
+                        if let Some(sz) = size_opt {
+                            let prio: u8 = match (is_exact, is_h264_mp4) {
+                                (true, true) => 4,
+                                (true, false) => 3,
+                                (false, true) => 2,
+                                (false, false) => 1,
+                            };
+                            if prio > cur.0 || (prio == cur.0 && cur.1 == 0) {
+                                *cur = (prio, sz);
+                            } else if prio == cur.0 && sz < cur.1 {
+                                // Among same-priority estimates, avoid inflated bitrate outliers
+                                *cur = (prio, sz);
+                            }
                         }
                     }
                 }
             }
         }
     }
+
+    let best_audio_bytes = best_audio_size.map(|(_, sz)| sz);
 
     let is_audio_only_media = !has_video_stream
         || (muxed_heights.is_empty()
@@ -1398,7 +1431,7 @@ pub async fn probe_formats(
             format_id: "ba/b".to_string(),
             label: format!("Best Audio ({})", primary_ext.to_ascii_uppercase()),
             ext: primary_ext,
-            filesize: best_audio_size,
+            filesize: best_audio_bytes,
             is_audio_only: true,
         });
         if ffmpeg_ok {
@@ -1406,23 +1439,25 @@ pub async fn probe_formats(
                 format_id: "ba/b#mp3".to_string(),
                 label: "High Quality Audio (MP3 320 kbps)".to_string(),
                 ext: "mp3".to_string(),
-                filesize: best_audio_size,
+                filesize: best_audio_bytes,
                 is_audio_only: true,
             });
         }
     } else {
-        let audio_pad = best_audio_size.unwrap_or(0);
-        let heights_to_emit = if ffmpeg_ok {
-            let mut combined = muxed_heights.clone();
-            for (h, sz) in video_only_heights {
-                let cur = combined.entry(h).or_insert(0);
-                *cur = (*cur).max(sz);
+        let audio_pad = best_audio_bytes.unwrap_or(0);
+        let heights_to_emit: BTreeMap<u64, u64> = if ffmpeg_ok {
+            let mut combined: BTreeMap<u64, (u8, u64)> = muxed_heights.clone();
+            for (h, (p, sz)) in video_only_heights {
+                let cur = combined.entry(h).or_insert((0, 0));
+                if p > cur.0 || (p == cur.0 && sz > 0 && (cur.1 == 0 || sz < cur.1)) {
+                    *cur = (p, sz);
+                }
             }
-            combined
+            combined.into_iter().map(|(h, (_, sz))| (h, sz)).collect()
         } else if !muxed_heights.is_empty() {
-            muxed_heights
+            muxed_heights.into_iter().map(|(h, (_, sz))| (h, sz)).collect()
         } else {
-            video_only_heights
+            video_only_heights.into_iter().map(|(h, (_, sz))| (h, sz)).collect()
         };
 
         let best_tier_size = heights_to_emit
@@ -1430,7 +1465,13 @@ pub async fn probe_formats(
             .next_back()
             .copied()
             .filter(|&sz| sz > 0)
-            .map(|sz| if ffmpeg_ok { sz.saturating_add(audio_pad) } else { sz });
+            .map(|sz| {
+                if ffmpeg_ok {
+                    sz.saturating_add(audio_pad)
+                } else {
+                    sz
+                }
+            });
 
         if ffmpeg_ok {
             formats.push(VideoFormatOption {
@@ -1486,7 +1527,7 @@ pub async fn probe_formats(
             format_id: "ba/b".to_string(),
             label: "Audio Only (Best)".to_string(),
             ext: "m4a".to_string(),
-            filesize: best_audio_size,
+            filesize: best_audio_bytes,
             is_audio_only: true,
         });
     }
@@ -1779,19 +1820,23 @@ fn parse_num_field(raw: &str) -> Option<u64> {
         .map(|v| v as u64)
 }
 
-fn parse_structured_progress(line: &str) -> Option<(u64, u64, u64, u64)> {
+fn parse_structured_progress(line: &str) -> Option<(u64, u64, bool, u64, u64)> {
     let rest = line.trim().strip_prefix("DANDOWN_PROG|")?;
     let parts: Vec<&str> = rest.split('|').collect();
     if parts.len() < 5 {
         return None;
     }
     let dl_bytes = parse_num_field(parts[0]).unwrap_or(0);
-    let total_bytes = parse_num_field(parts[1])
-        .or_else(|| parse_num_field(parts[2]))
-        .unwrap_or(0);
+    let exact_total = parse_num_field(parts[1]).filter(|&v| v > 0);
+    let est_total = parse_num_field(parts[2]).filter(|&v| v > 0);
+    let (total_bytes, is_exact_total) = match (exact_total, est_total) {
+        (Some(t), _) => (t, true),
+        (None, Some(e)) => (e, false),
+        _ => (0, false),
+    };
     let speed_kbps = parse_num_field(parts[3]).map(|bps| bps / 1024).unwrap_or(0);
     let eta_secs = parse_num_field(parts[4]).unwrap_or(0);
-    Some((dl_bytes, total_bytes, speed_kbps, eta_secs))
+    Some((dl_bytes, total_bytes, is_exact_total, speed_kbps, eta_secs))
 }
 
 async fn handle_ytdlp_progress_line(
@@ -1799,8 +1844,9 @@ async fn handle_ytdlp_progress_line(
     progress_state: &Arc<tokio::sync::Mutex<(u64, u64, u64)>>,
     line: &str,
 ) -> bool {
-    let Some((dl_bytes, total_bytes, speed_kbps, eta_secs)) =
-        parse_structured_progress(line).or_else(|| parse_ytdlp_progress_line(line))
+    let Some((dl_bytes, total_bytes, is_exact_total, speed_kbps, eta_secs)) =
+        parse_structured_progress(line)
+            .or_else(|| parse_ytdlp_progress_line(line).map(|(d, t, s, e)| (d, t, false, s, e)))
     else {
         return false;
     };
@@ -1814,14 +1860,24 @@ async fn handle_ytdlp_progress_line(
         let agg = st.1.saturating_add(dl_bytes);
         let mut notify_total = false;
         if total_bytes > 0 {
-            let est_total = st.1.saturating_add(total_bytes).max(agg);
-            let diff = est_total.abs_diff(st.2);
-            if st.2 == 0 || diff >= 512 * 1024 {
+            let candidate_total = st.1.saturating_add(total_bytes).max(agg);
+            if is_exact_total {
+                // Exact HTTP Content-Length total: lock in immediately
+                let diff = candidate_total.abs_diff(st.2);
+                if st.2 == 0 || diff >= 64 * 1024 {
+                    notify_total = true;
+                }
+                st.2 = candidate_total;
+            } else if st.2 == 0 {
+                // First estimate when no prior total exists
+                st.2 = candidate_total;
+                notify_total = true;
+            } else if agg > st.2 {
+                // Downloaded bytes exceeded previous estimate: bump smoothly
+                st.2 = candidate_total.max(agg);
                 notify_total = true;
             }
-            if est_total != st.2 {
-                st.2 = est_total;
-            }
+            // Otherwise keep the displayed total steady instead of jittering on every HLS fragment
         }
         (agg, st.2, notify_total)
     };
@@ -2328,25 +2384,15 @@ async fn spawn_ytdlp_worker(
             let is_web_safari = active_client
                 .as_deref()
                 .is_some_and(|s| s.contains("web_safari"));
-            let is_hls_client = is_web_safari
-                || active_client.as_deref().is_some_and(|s| s.contains("ios"));
+            let is_hls_client =
+                is_web_safari || active_client.as_deref().is_some_and(|s| s.contains("ios"));
             let is_mp3_req = active_format.ends_with("#mp3");
-            let ytdlp_format_expr = active_format
-                .strip_suffix("#mp3")
-                .unwrap_or(&active_format);
+            let ytdlp_format_expr = active_format.strip_suffix("#mp3").unwrap_or(&active_format);
             let is_audio_req = is_mp3_req
                 || ytdlp_format_expr.starts_with("bestaudio")
                 || ytdlp_format_expr.starts_with("ba")
                 || is_audio_only_site_url(&url);
-            let concurrent_frags = if is_yt {
-                if is_hls_client {
-                    "1"
-                } else {
-                    "2"
-                }
-            } else {
-                "8"
-            };
+            let concurrent_frags = if is_yt { "4" } else { "8" };
 
             let mut cmd = Command::new(&binary);
             cmd.args([
@@ -2455,10 +2501,7 @@ async fn spawn_ytdlp_worker(
             cmd.arg("--windows-filenames");
             cmd.args(["-o", &output_template]);
 
-            let used_info_cache = attempt == 0
-                && use_info_cache
-                && active_cookie.is_none()
-                && active_client.is_none();
+            let used_info_cache = attempt == 0 && use_info_cache;
             if used_info_cache {
                 if let Some(cache_file) = fresh_info_cache(&url) {
                     cmd.arg("--load-info-json").arg(cache_file);
