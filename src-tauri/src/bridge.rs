@@ -91,6 +91,10 @@ struct ExtensionStatusResponse {
 static EXT_CONNECTED_SESSION: AtomicBool = AtomicBool::new(false);
 static EXT_BANNER_STATE: Lazy<RwLock<Option<ExtBannerState>>> = Lazy::new(|| RwLock::new(None));
 
+tokio::task_local! {
+    static REQUEST_ORIGIN: Option<String>;
+}
+
 fn ext_banner_state_path() -> Option<PathBuf> {
     Registry::get_state()
         .app_handle
@@ -128,6 +132,27 @@ fn save_ext_banner_state(state: &ExtBannerState) {
             let _ = std::fs::write(path, json);
         }
     }
+}
+
+fn is_allowed_bridge_origin(origin: &str) -> bool {
+    let clean = origin.trim();
+    if clean.is_empty() || clean.contains('\r') || clean.contains('\n') {
+        return false;
+    }
+    let lower = clean.to_ascii_lowercase();
+    lower.starts_with("chrome-extension://")
+        || lower.starts_with("moz-extension://")
+        || lower.starts_with("safari-web-extension://")
+        || lower.starts_with("extension://")
+        || lower.starts_with("tauri://")
+        || lower == "http://tauri.localhost"
+        || lower == "https://tauri.localhost"
+        || lower.starts_with("http://tauri.localhost:")
+        || lower.starts_with("https://tauri.localhost:")
+        || lower == "http://localhost"
+        || lower.starts_with("http://localhost:")
+        || lower == "http://127.0.0.1"
+        || lower.starts_with("http://127.0.0.1:")
 }
 
 fn mark_extension_connected() {
@@ -220,7 +245,9 @@ fn detect_installed_browser_extension() -> bool {
     #[cfg(target_os = "macos")]
     {
         if let Ok(home) = std::env::var("HOME") {
-            let app_support = PathBuf::from(home).join("Library").join("Application Support");
+            let app_support = PathBuf::from(home)
+                .join("Library")
+                .join("Application Support");
             chromium_dirs.push(app_support.join("Google").join("Chrome"));
             chromium_dirs.push(app_support.join("Microsoft Edge"));
             chromium_dirs.push(app_support.join("BraveSoftware").join("Brave-Browser"));
@@ -510,8 +537,13 @@ async fn handle_connection(mut stream: TcpStream) {
     }
 
     if let Some(origin) = origin_header.as_deref() {
+        if !is_allowed_bridge_origin(origin) {
+            let _ = write_forbidden(&mut stream).await;
+            return;
+        }
         if origin.starts_with("chrome-extension://")
             || origin.starts_with("moz-extension://")
+            || origin.starts_with("safari-web-extension://")
             || origin.starts_with("extension://")
         {
             mark_extension_connected();
@@ -531,9 +563,28 @@ async fn handle_connection(mut stream: TcpStream) {
     }
 
     if method == "OPTIONS" {
-        let _ = write_cors_preflight(&mut stream).await;
+        let _ = write_cors_preflight(&mut stream, origin_header.as_deref()).await;
         return;
     }
+
+    let origin_for_task = origin_header.clone();
+    REQUEST_ORIGIN
+        .scope(origin_for_task, async move {
+            handle_authorized_request(stream, method, path, query, buf, header_end, content_length)
+                .await;
+        })
+        .await;
+}
+
+async fn handle_authorized_request(
+    mut stream: TcpStream,
+    method: &str,
+    path: &str,
+    query: HashMap<String, String>,
+    buf: Vec<u8>,
+    header_end: usize,
+    content_length: usize,
+) {
 
     match (method, path) {
         ("GET", "/ping") => {
@@ -1339,14 +1390,22 @@ async fn handle_pick_folder(stream: &mut TcpStream, initial_dir: Option<String>)
     let _ = write_raw_json(stream, 200, &PickFolderResponse { ok: true, path }).await;
 }
 
-async fn write_cors_preflight(stream: &mut TcpStream) -> std::io::Result<()> {
-    let resp = concat!(
-        "HTTP/1.1 204 No Content\r\n",
-        "Access-Control-Allow-Origin: *\r\n",
-        "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n",
-        "Access-Control-Allow-Headers: Content-Type\r\n",
-        "Content-Length: 0\r\n",
-        "Connection: close\r\n\r\n"
+async fn write_forbidden(stream: &mut TcpStream) -> std::io::Result<()> {
+    let body = br#"{"ok":false,"message":"Forbidden origin"}"#;
+    let head = format!(
+        "HTTP/1.1 403 Forbidden\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        body.len()
+    );
+    stream.write_all(head.as_bytes()).await?;
+    stream.write_all(body).await
+}
+
+async fn write_cors_preflight(stream: &mut TcpStream, origin: Option<&str>) -> std::io::Result<()> {
+    let allow_origin = origin
+        .filter(|o| is_allowed_bridge_origin(o))
+        .unwrap_or("http://tauri.localhost");
+    let resp = format!(
+        "HTTP/1.1 204 No Content\r\nAccess-Control-Allow-Origin: {allow_origin}\r\nVary: Origin\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
     );
     stream.write_all(resp.as_bytes()).await
 }
@@ -1384,8 +1443,16 @@ async fn write_raw_json<T: Serialize>(
     };
     let body = serde_json::to_vec(value).unwrap_or_default();
 
+    let cors_header = REQUEST_ORIGIN
+        .try_with(|opt| opt.clone())
+        .ok()
+        .flatten()
+        .filter(|o| is_allowed_bridge_origin(o))
+        .map(|o| format!("Access-Control-Allow-Origin: {o}\r\nVary: Origin\r\n"))
+        .unwrap_or_default();
+
     let head = format!(
-        "HTTP/1.1 {status} {status_text}\r\nContent-Type: application/json\r\nAccess-Control-Allow-Origin: *\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        "HTTP/1.1 {status} {status_text}\r\nContent-Type: application/json\r\n{cors_header}Content-Length: {}\r\nConnection: close\r\n\r\n",
         body.len()
     );
     stream.write_all(head.as_bytes()).await?;
