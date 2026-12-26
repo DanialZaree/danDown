@@ -91,7 +91,7 @@ export function QueueSettingsDialog({
               max={16}
               value={maxConcurrent}
               onChange={(e) => setMaxConcurrent(Number(e.target.value) || 1)}
-              className="bg-input border-border text-foreground h-8 w-16 rounded-md border px-2 text-right text-xs tabular-nums shadow-none focus-visible:border-white/25 focus-visible:ring-0"
+              className="bg-input border-border text-foreground focus-visible:border-foreground/30 h-8 w-16 rounded-md border px-2 text-right text-xs tabular-nums shadow-none focus-visible:ring-0"
             />
           </div>
 
@@ -122,7 +122,7 @@ export function QueueSettingsDialog({
                     hourCycle={12}
                     value={startTime}
                     onValueChange={(v) => setStartTime(v ?? '00:00')}
-                    className="bg-input border-border h-8 w-full px-2.5 text-xs shadow-none focus-visible:border-white/25 focus-visible:ring-0"
+                    className="bg-input border-border focus-visible:border-foreground/30 h-8 w-full px-2.5 text-xs shadow-none focus-visible:ring-0"
                   />
                 </Field>
                 <Field className="gap-1">
@@ -139,7 +139,7 @@ export function QueueSettingsDialog({
                     hourCycle={12}
                     value={stopTime}
                     onValueChange={(v) => setStopTime(v ?? '00:00')}
-                    className="bg-input border-border h-8 w-full px-2.5 text-xs shadow-none focus-visible:border-white/25 focus-visible:ring-0"
+                    className="bg-input border-border focus-visible:border-foreground/30 h-8 w-full px-2.5 text-xs shadow-none focus-visible:ring-0"
                   />
                 </Field>
               </div>

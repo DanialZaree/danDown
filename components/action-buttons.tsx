@@ -36,7 +36,7 @@ import {
 } from './ui/dropdown-menu';
 
 const buttonClassName =
-  'h-7 w-7 p-0 text-muted-foreground hover:text-foreground hover:bg-white/[0.06] rounded-md transition-colors';
+  'h-7 w-7 p-0 text-muted-foreground hover:text-foreground hover:bg-accent rounded-md transition-colors';
 
 export interface DownloadRowActionTarget {
   status: Status;

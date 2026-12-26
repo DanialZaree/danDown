@@ -539,7 +539,7 @@ export default function Page() {
         {activeQueue && (
           <div className="bg-card border-border flex flex-wrap items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-xs">
             <div className="flex min-w-0 items-center gap-2.5">
-              <div className="text-muted-foreground grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-white/[0.06] bg-white/[0.03]">
+              <div className="text-muted-foreground border-border bg-muted/60 grid h-7 w-7 shrink-0 place-items-center rounded-lg border">
                 <Layers className="h-3.5 w-3.5" />
               </div>
               <span className="text-foreground truncate text-[13px] leading-none font-semibold">

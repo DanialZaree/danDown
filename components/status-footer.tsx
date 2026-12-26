@@ -193,7 +193,7 @@ export function StatusFooter() {
           >
             <SelectTrigger
               aria-label="Action when all downloads complete"
-              className="!h-6 w-[108px] border-none bg-transparent px-1.5 text-[11px] shadow-none hover:bg-white/[0.06] focus-visible:ring-0"
+              className="hover:bg-accent !h-6 w-[108px] border-none bg-transparent px-1.5 text-[11px] shadow-none focus-visible:ring-0"
             >
               <SelectValue />
             </SelectTrigger>

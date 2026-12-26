@@ -586,7 +586,7 @@ export function BatchImportDialog({
                           }
                         }}
                         className={cn(
-                          'border-border/60 flex h-[34px] cursor-pointer items-center gap-2.5 border-b px-3.5 transition-colors select-none last:border-b-0 hover:bg-white/[0.04]',
+                          'border-border/60 hover:bg-accent/60 flex h-[34px] cursor-pointer items-center gap-2.5 border-b px-3.5 transition-colors select-none last:border-b-0',
                           !checked && 'opacity-60',
                         )}
                       >
@@ -613,7 +613,7 @@ export function BatchImportDialog({
             </div>
 
             {hasVideoSiteItems && (
-              <div className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5">
+              <div className="border-border bg-muted/50 flex items-center justify-between gap-2 rounded-lg border px-3 py-1.5">
                 <span className="text-muted-foreground text-[11.5px]">
                   Video links will be downloaded &amp; merged as playable MP4 via yt-dlp
                 </span>
@@ -833,7 +833,7 @@ export function BatchImportDialog({
                   }
                 }}
                 placeholder={'https://example.com/part1.zip\nhttps://example.com/part2.zip'}
-                className="border-border bg-input/40 placeholder:text-muted-foreground/70 min-h-0 w-full rounded-xl border px-3 py-2.5 font-mono text-xs shadow-none focus-visible:border-white/25 focus-visible:ring-0"
+                className="border-border bg-input/60 placeholder:text-muted-foreground/70 focus-visible:border-foreground/30 min-h-0 w-full rounded-xl border px-3 py-2.5 font-mono text-xs shadow-none focus-visible:ring-0"
               />
             </div>
 

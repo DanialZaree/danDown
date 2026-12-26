@@ -267,7 +267,7 @@ export default function AppSidebar() {
               variant="ghost"
               size="icon"
               onClick={() => setCreatingQueue((prev) => !prev)}
-              className="text-muted-foreground hover:text-foreground -mr-[7px] h-5 w-5 rounded hover:bg-white/[0.06]"
+              className="text-muted-foreground hover:text-foreground hover:bg-accent -mr-[7px] h-5 w-5 rounded"
               title="Create new queue"
               aria-label="Create new queue"
             >
@@ -294,7 +294,7 @@ export default function AppSidebar() {
                   }}
                   onBlur={commitNewQueue}
                   placeholder="Queue name…"
-                  className="bg-input border-border text-foreground placeholder:text-muted-foreground/70 h-8 w-full rounded-lg border px-2.5 text-xs shadow-none focus-visible:border-white/25 focus-visible:ring-0"
+                  className="bg-input border-border text-foreground placeholder:text-muted-foreground/70 focus-visible:border-foreground/30 h-8 w-full rounded-lg border px-2.5 text-xs shadow-none focus-visible:ring-0"
                 />
               </div>
             )}
@@ -350,7 +350,7 @@ export default function AppSidebar() {
                                   if (selectedQueueId === queue.id) setSelectedQueueId(null);
                                 }
                               }}
-                              className="text-muted-foreground hover:text-foreground -mr-1 hidden h-4 w-4 items-center justify-center rounded group-hover:inline-flex hover:bg-white/[0.08]"
+                              className="text-muted-foreground hover:text-foreground hover:bg-accent -mr-1 hidden h-4 w-4 items-center justify-center rounded group-hover:inline-flex"
                               title="Delete queue"
                               aria-label={`Delete ${queue.name}`}
                             >
@@ -457,7 +457,7 @@ export default function AppSidebar() {
         <SidebarGroup className="border-border/60 mt-auto border-t pt-2 pb-2">
           <SidebarGroupContent>
             {showExtBanner && (
-              <div className="mb-1.5 flex items-center justify-between gap-1 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 text-xs">
+              <div className="border-border bg-muted/50 mb-1.5 flex items-center justify-between gap-1 rounded-lg border px-2.5 py-1.5 text-xs">
                 <div className="flex min-w-0 flex-1 items-center gap-1.5">
                   <ExternalLink className="h-3.5 w-3.5 shrink-0 text-blue-400" />
                   <button

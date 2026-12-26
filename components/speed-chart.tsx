@@ -170,7 +170,7 @@ export function SpeedChart({
   );
 
   return (
-    <div className="pointer-events-none relative w-full overflow-hidden rounded-md bg-white/[0.015]">
+    <div className="bg-muted/35 pointer-events-none relative w-full overflow-hidden rounded-md">
       <svg
         viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
         preserveAspectRatio="none"

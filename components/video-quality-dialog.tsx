@@ -461,7 +461,7 @@ export function VideoQualityDialog({
                   onClick={() => setMode('single')}
                   className={`rounded px-2 py-0.5 font-medium transition-colors ${
                     mode === 'single'
-                      ? 'bg-white text-black'
+                      ? 'bg-primary text-primary-foreground'
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
@@ -472,7 +472,7 @@ export function VideoQualityDialog({
                   onClick={() => setMode('playlist')}
                   className={`rounded px-2 py-0.5 font-medium transition-colors ${
                     mode === 'playlist'
-                      ? 'bg-white text-black'
+                      ? 'bg-primary text-primary-foreground'
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
@@ -677,7 +677,7 @@ export function VideoQualityDialog({
                           });
                         }
                       }}
-                      className={`border-border/60 flex h-8 cursor-pointer items-center gap-2 border-b px-3 text-xs transition-colors select-none last:border-b-0 hover:bg-white/[0.04] ${
+                      className={`border-border/60 hover:bg-accent/60 flex h-8 cursor-pointer items-center gap-2 border-b px-3 text-xs transition-colors select-none last:border-b-0 ${
                         !checked ? 'opacity-55' : ''
                       }`}
                     >
@@ -777,7 +777,7 @@ export function VideoQualityDialog({
                 size="sm"
                 disabled={submitting || selectedPlaylistEntries.length === 0}
                 onClick={handleDownloadPlaylist}
-                className="bg-white text-black hover:bg-zinc-200"
+                className="bg-primary text-primary-foreground hover:bg-primary/90"
               >
                 {submitting
                   ? 'Queueing…'
@@ -852,29 +852,29 @@ export function VideoQualityDialog({
                       spanFull ? 'col-span-2' : ''
                     } ${
                       active
-                        ? 'border-white/50 bg-white/[0.09] text-white shadow-xs'
-                        : 'border-border bg-background/55 text-muted-foreground hover:border-white/25 hover:bg-white/[0.04] hover:text-white'
+                        ? 'border-foreground/45 bg-accent/80 text-foreground shadow-xs'
+                        : 'border-border bg-background/70 text-muted-foreground hover:border-foreground/25 hover:bg-accent/45 hover:text-foreground'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="flex min-w-0 items-center gap-2 text-xs font-medium">
                         {fmt.is_audio_only ? (
                           <Music
-                            className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-white' : 'opacity-70'}`}
+                            className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-foreground' : 'opacity-70'}`}
                           />
                         ) : (
                           <Film
-                            className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-white' : 'opacity-70'}`}
+                            className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-foreground' : 'opacity-70'}`}
                           />
                         )}
                         <span className="truncate">{fmt.label}</span>
                       </span>
                       <span
                         className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border transition-colors ${
-                          active ? 'border-white' : 'border-muted-foreground/35'
+                          active ? 'border-foreground' : 'border-muted-foreground/40'
                         }`}
                       >
-                        {active && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
+                        {active && <span className="bg-foreground h-1.5 w-1.5 rounded-full" />}
                       </span>
                     </div>
 
@@ -882,8 +882,8 @@ export function VideoQualityDialog({
                       <span
                         className={`rounded px-1.5 py-0.5 font-mono text-[9.5px] font-medium ${
                           active
-                            ? 'bg-white/15 text-white'
-                            : 'text-muted-foreground bg-white/[0.05]'
+                            ? 'bg-foreground/12 text-foreground'
+                            : 'bg-muted text-muted-foreground'
                         }`}
                       >
                         {fmt.ext.toUpperCase()}
@@ -1006,7 +1006,7 @@ export function VideoQualityDialog({
                   size="sm"
                   disabled={submitting}
                   onClick={handleDownloadSingle}
-                  className="bg-white text-black hover:bg-zinc-200"
+                  className="bg-primary text-primary-foreground hover:bg-primary/90"
                 >
                   {submitting
                     ? 'Starting…'

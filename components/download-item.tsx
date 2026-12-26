@@ -79,8 +79,8 @@ function DownloadItem({
           <div
             className={`group bg-card rounded-xl border px-4 py-3 transition-colors ${
               selected
-                ? 'border-white/30 bg-white/[0.04]'
-                : 'border-border hover:border-white/[0.12]'
+                ? 'border-foreground/30 bg-accent/60'
+                : 'border-border hover:border-foreground/20'
             }`}
           >
             <div className="flex items-center justify-between gap-3">
@@ -104,7 +104,7 @@ function DownloadItem({
                     />
                   </div>
                 )}
-                <div className="text-muted-foreground grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-white/[0.05] bg-white/[0.03]">
+                <div className="text-muted-foreground border-border bg-muted/60 grid h-9 w-9 shrink-0 place-items-center rounded-lg border">
                   <FileIcon extension={download.extension} />
                 </div>
                 <div className="min-w-0 flex-1">

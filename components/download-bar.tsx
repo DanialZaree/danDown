@@ -275,7 +275,7 @@ export default function DownloadBar({
 
       <div
         className={cn(
-          'bg-card border-border flex h-10 items-center gap-1.5 rounded-lg border px-3 transition-colors focus-within:border-white/20',
+          'bg-card border-border focus-within:border-foreground/25 flex h-10 items-center gap-1.5 rounded-lg border px-3 transition-colors',
           {
             'border-red-500/40 focus-within:border-red-500/60': urlError,
           },

@@ -231,7 +231,7 @@ export function DownloadDetailsDialog({
                     return (
                       <div
                         key={c.chunk_index}
-                        className="h-full flex-1 overflow-hidden rounded-xs bg-white/[0.06]"
+                        className="bg-muted h-full flex-1 overflow-hidden rounded-xs"
                         title={`Chunk #${c.chunk_index + 1}: ${Math.round(ratio * 100)}%`}
                       >
                         <div
