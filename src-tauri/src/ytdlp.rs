@@ -1315,7 +1315,10 @@ pub async fn probe_formats(
             let vcodec = fmt.get("vcodec").and_then(Value::as_str).unwrap_or("none");
             let acodec = fmt.get("acodec").and_then(Value::as_str).unwrap_or("none");
             let ext_str = fmt.get("ext").and_then(Value::as_str).unwrap_or("");
-            let exact_size = fmt.get("filesize").and_then(Value::as_u64).filter(|&s| s > 0);
+            let exact_size = fmt
+                .get("filesize")
+                .and_then(Value::as_u64)
+                .filter(|&s| s > 0);
             let approx_size = fmt
                 .get("filesize_approx")
                 .and_then(Value::as_u64)
@@ -1455,9 +1458,15 @@ pub async fn probe_formats(
             }
             combined.into_iter().map(|(h, (_, sz))| (h, sz)).collect()
         } else if !muxed_heights.is_empty() {
-            muxed_heights.into_iter().map(|(h, (_, sz))| (h, sz)).collect()
+            muxed_heights
+                .into_iter()
+                .map(|(h, (_, sz))| (h, sz))
+                .collect()
         } else {
-            video_only_heights.into_iter().map(|(h, (_, sz))| (h, sz)).collect()
+            video_only_heights
+                .into_iter()
+                .map(|(h, (_, sz))| (h, sz))
+                .collect()
         };
 
         let best_tier_size = heights_to_emit
@@ -2421,7 +2430,7 @@ async fn spawn_ytdlp_worker(
                 "--buffer-size",
                 "1M",
                 "--progress-delta",
-                "0.3",
+                "0.5",
                 "--progress-template",
                 PROGRESS_TEMPLATE,
                 "--progress-template",
