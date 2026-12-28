@@ -35,15 +35,38 @@ If you like **danDown**, consider starring the repository — it helps others di
 
 ## Features
 
-| Feature                                     | Details                                                                                                                                                                                                                 |
-| :------------------------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Dual-Engine Downloads**                   | Multi-threaded chunked Rust HTTP/HTTPS engine alongside bundled `aria2c` for BitTorrent (`.torrent`), Magnet links, FTP, and SFTP.                                                                                      |
-| **Video & Audio Extraction (1,000+ Sites)** | Bundled `yt-dlp` and `ffmpeg` with a 2-column quality picker for YouTube, SoundCloud, Bandcamp, Mixcloud, Audiomack, and more — including M4A and 320 kbps MP3 audio extraction.                                        |
-| **Official Browser Extensions**             | Seamless interception for Chrome, Edge, Brave, Opera, and Firefox with an interactive capture dialog, multi-link selection pill, floating media button, and signed CDN filename detection.                              |
-| **Smart Auto-Categorization**               | Automatically organizes completed files into structured folders under `danDown/` (`video`, `audio`, `img`, `archives`, `programs`, `documents`, `other`).                                                               |
-| **Crash-Safe Persistence**                  | SQLite-backed chunk tracking survives restarts and crashes, with exponential backoff retries, named queues, batch link extraction from raw text/HTML/Markdown, speed limits, scheduling, proxies, headers, and cookies. |
-| **Native Desktop Experience**               | Light and Dark themes, live Internet & Disk I/O telemetry charts, system tray background mode, optional auto-startup, and an in-app updater.                                                                            |
-| **Privacy-First by Design**                 | Zero telemetry or analytics. All queues, history, and settings remain strictly local.                                                                                                                                   |
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Dual-Engine Speed</h3>
+      Multi-threaded chunked Rust HTTP/HTTPS engine paired with bundled <code>aria2c</code> for BitTorrent (<code>.torrent</code>), Magnet links, FTP, and SFTP.
+    </td>
+    <td width="50%" valign="top">
+      <h3>Video &amp; Audio (1,000+ Sites)</h3>
+      Bundled <code>yt-dlp</code> and <code>ffmpeg</code> with a 2-column quality picker for YouTube, SoundCloud, Bandcamp, Mixcloud, Audiomack, and more — including M4A &amp; 320 kbps MP3 audio extraction.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Native Browser Integration</h3>
+      Official Chrome &amp; Firefox extensions with automatic download interception, interactive capture dialog, multi-link selection pill, floating stream button, and signed CDN filename detection.
+    </td>
+    <td width="50%" valign="top">
+      <h3>Smart Auto-Categorization</h3>
+      Automatically sorts every completed file into clean category folders under <code>danDown/</code> with zero manual organization.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Crash-Safe &amp; Resumable</h3>
+      SQLite-backed chunk state survives crashes and restarts, with exponential backoff retries, named queues, batch link extraction, speed limits, scheduling, proxies, headers, and cookies.
+    </td>
+    <td width="50%" valign="top">
+      <h3>Native UX &amp; Zero Telemetry</h3>
+      Light &amp; Dark themes, live Internet &amp; Disk I/O telemetry graphs, system tray background mode, in-app updates, and zero tracking or analytics.
+    </td>
+  </tr>
+</table>
 
 ## Installation
 
