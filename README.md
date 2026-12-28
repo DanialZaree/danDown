@@ -1,89 +1,47 @@
+<!-- prettier-ignore -->
 <div align="center">
 
-<img src="./public/logo.png" alt="danDown" width="104" />
+<img src="./public/logo.png" alt="danDown logo" align="center" height="84" />
 
-<h1>danDown</h1>
+# danDown
 
-<p>
-  <strong>Fast, open-source, crash-resistant desktop download manager &amp; media grabber</strong><br />
-  Built with Rust, Tauri v2, Next.js, and bundled <code>aria2c</code> + <code>yt-dlp</code>.
-</p>
+[![Latest Release](https://img.shields.io/github/v/release/DanialZaree/danDown?style=flat-square&label=Release&color=111113)](https://github.com/DanialZaree/danDown/releases/latest)
+[![Platforms](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-2563eb?style=flat-square)](https://dandown.tech)
+[![Chrome Web Store](https://img.shields.io/badge/Chrome-Extension-16a34a?style=flat-square&logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/dandown-download-manager/jhknfnjnndeaiccohmnkoffkgffbhoab)
+[![Firefox Add-ons](https://img.shields.io/badge/Firefox-Add--on-ff7139?style=flat-square&logo=firefox&logoColor=white)](https://addons.mozilla.org/en-US/firefox/addon/dandown/)
+<br />
+[![Rust](https://img.shields.io/badge/Rust-Tokio-000000?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org)
+[![Tauri v2](https://img.shields.io/badge/Tauri-v2-24c8db?style=flat-square&logo=tauri&logoColor=white)](https://v2.tauri.app)
+[![Next.js](https://img.shields.io/badge/Next.js-15-000000?style=flat-square&logo=nextdotjs&logoColor=white)](https://nextjs.org)
+[![License](https://img.shields.io/github/license/DanialZaree/danDown?style=flat-square&color=64748b)](LICENSE-MIT)
 
-<p>
-  <a href="https://dandown.tech"><strong>Website</strong></a> &nbsp;·&nbsp;
-  <a href="https://github.com/DanialZaree/danDown/releases/latest"><strong>Download</strong></a> &nbsp;·&nbsp;
-  <a href="https://dandown.tech/docs"><strong>Documentation</strong></a> &nbsp;·&nbsp;
-  <a href="https://dandown.tech/changelog"><strong>Changelog</strong></a> &nbsp;·&nbsp;
-  <a href="https://github.com/DanialZaree/danDown/issues"><strong>Issues</strong></a>
-</p>
+If you like **danDown**, consider starring the repository — it helps others discover the project.
 
-<p>
-  <a href="https://github.com/DanialZaree/danDown/releases/latest">
-    <img src="https://img.shields.io/github/v/release/DanialZaree/danDown?style=flat-square&label=release&color=111113" alt="Latest Release" />
-  </a>
-  <a href="https://github.com/DanialZaree/danDown/releases/latest">
-    <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-2563eb?style=flat-square" alt="Platforms" />
-  </a>
-  <a href="https://chromewebstore.google.com/detail/dandown-download-manager/jhknfnjnndeaiccohmnkoffkgffbhoab">
-    <img src="https://img.shields.io/badge/Chrome%20Web%20Store-Extension-16a34a?style=flat-square&logo=googlechrome&logoColor=white" alt="Chrome Web Store" />
-  </a>
-  <a href="https://addons.mozilla.org/en-US/firefox/addon/dandown/">
-    <img src="https://img.shields.io/badge/Firefox%20Add--ons-Extension-ff7139?style=flat-square&logo=firefox&logoColor=white" alt="Firefox Add-ons" />
-  </a>
-  <a href="https://github.com/DanialZaree/danDown/stargazers">
-    <img src="https://img.shields.io/github/stars/DanialZaree/danDown?style=flat-square&color=eab308" alt="GitHub Stars" />
-  </a>
-  <a href="LICENSE-MIT">
-    <img src="https://img.shields.io/github/license/DanialZaree/danDown?style=flat-square&color=64748b" alt="License" />
-  </a>
-</p>
+[Overview](#overview) • [Features](#features) • [Installation](#installation) • [Browser Extensions](#browser-extensions) • [Architecture](#architecture) • [Build from Source](#build-from-source) • [Website](https://dandown.tech)
 
 <br />
 
-<img src="./docs/store-assets/screenshot-1-1280x800.png" alt="danDown Desktop App & Browser Extension" width="880" />
+<img src="./docs/store-assets/screenshot-1-1280x800.png" alt="danDown desktop app and browser extension preview" width="880" />
 
 </div>
 
-<br />
+## Overview
 
----
+**danDown** is a fast, open-source, crash-resistant desktop download manager and media grabber for **Windows, macOS, and Linux**. It combines a multi-threaded chunked Rust downloader with bundled `aria2c`, `yt-dlp`, and `ffmpeg` sidecars inside a lightweight [Tauri v2](https://v2.tauri.app) shell — paired with official Chrome and Firefox extensions over a hardened localhost bridge.
 
-## Highlights
+> [!TIP]
+> On macOS, install danDown in a single command via Homebrew:
+> `brew install --cask danialzaree/tap/dandown`
 
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>Dual-Engine Speed</h3>
-      Multi-threaded chunked Rust HTTP/HTTPS engine paired with bundled <code>aria2c</code> for BitTorrent (<code>.torrent</code>), Magnet links, FTP, and SFTP.
-    </td>
-    <td width="50%" valign="top">
-      <h3>Video &amp; Audio (1,000+ Sites)</h3>
-      Bundled <code>yt-dlp</code> and <code>ffmpeg</code> with a 2-column quality picker for YouTube, SoundCloud, Bandcamp, Mixcloud, Audiomack, and more — including M4A &amp; 320 kbps MP3 audio extraction.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>Native Browser Integration</h3>
-      Official Chrome &amp; Firefox extensions with automatic download interception, interactive capture dialog, multi-link selection pill, floating stream button, and signed CDN filename detection.
-    </td>
-    <td width="50%" valign="top">
-      <h3>Smart Auto-Categorization</h3>
-      Automatically sorts every completed file into clean category folders under <code>danDown/</code> with zero manual organization.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>Crash-Safe &amp; Resumable</h3>
-      SQLite-backed chunk state survives crashes and restarts, with exponential backoff retries, named queues, batch link extraction, speed limits, scheduling, proxies, headers, and cookies.
-    </td>
-    <td width="50%" valign="top">
-      <h3>Native UX &amp; Zero Telemetry</h3>
-      Light &amp; Dark themes, live Internet &amp; Disk I/O telemetry graphs, system tray background mode, in-app updates, and zero tracking or analytics.
-    </td>
-  </tr>
-</table>
+## Features
 
----
+- **Dual-Engine Downloads** — Multi-threaded chunked Rust HTTP/HTTPS engine alongside bundled `aria2c` for BitTorrent (`.torrent`), Magnet links, FTP, and SFTP.
+- **Video & Audio Extraction (1,000+ Sites)** — Bundled `yt-dlp` and `ffmpeg` with a 2-column quality picker for YouTube, SoundCloud, Bandcamp, Mixcloud, Audiomack, and more, including M4A and 320 kbps MP3 audio extraction.
+- **Official Browser Extensions** — Seamless interception for Chrome, Edge, Brave, Opera, and Firefox with an interactive capture dialog, multi-link selection pill, floating media button, and signed CDN filename detection.
+- **Smart Auto-Categorization** — Automatically organizes completed files into structured folders under `danDown/` (`video`, `audio`, `img`, `archives`, `programs`, `documents`, `other`).
+- **Crash-Safe Persistence** — SQLite-backed chunk tracking survives restarts and crashes, with exponential backoff retries, named download queues, batch link extraction from raw text/HTML/Markdown, speed limits, scheduling, proxies, custom headers, and cookies.
+- **Native Desktop Experience** — Light and Dark themes, live Internet & Disk I/O telemetry charts, system tray background mode, optional auto-startup, and an in-app updater.
+- **Privacy-First by Design** — Zero telemetry or analytics. All queues, history, and settings remain strictly local.
 
 ## Installation
 
@@ -93,50 +51,39 @@
 brew install --cask danialzaree/tap/dandown
 ```
 
-> The Homebrew cask handles Gatekeeper quarantine removal and ad-hoc signing automatically during installation.
+The Homebrew cask automatically clears Gatekeeper quarantine attributes and applies ad-hoc signing during installation.
 
-### Direct Installers
+### Windows, macOS & Linux Installers
 
-Download the latest signed-workflow build from **[dandown.tech](https://dandown.tech)** or **[GitHub Releases](https://github.com/DanialZaree/danDown/releases/latest)**:
+Download the latest release from **[dandown.tech](https://dandown.tech)** or **[GitHub Releases](https://github.com/DanialZaree/danDown/releases/latest)**:
 
-| Platform    | Architecture            | Installer / Package           |
+| Platform    | Architecture            | Package                       |
 | :---------- | :---------------------- | :---------------------------- |
 | **Windows** | x64                     | `.exe` (NSIS) · `.msi`        |
 | **macOS**   | Apple Silicon (`arm64`) | `_aarch64.dmg`                |
 | **macOS**   | Intel (`x64`)           | `_x64.dmg`                    |
 | **Linux**   | x64                     | `.AppImage` · `.deb` · `.rpm` |
 
-<details>
-<summary><strong>Manual macOS DMG &amp; Windows SmartScreen notes</strong></summary>
-
-<br />
-
-- **macOS (manual `.dmg` only):** Because danDown is not yet Apple-notarized, macOS may block the first launch when installed manually from a `.dmg`. After dragging `danDown (Beta).app` to `/Applications`, run:
-  ```bash
-  xattr -r -d com.apple.quarantine /Applications/danDown\ \(Beta\).app
-  ```
-- **Windows:** SmartScreen may warn on unsigned installers. Click **More info** → **Run anyway**.
-
-</details>
-
----
+> [!NOTE]
+> **Unsigned binary prompts:**
+>
+> - **macOS (manual `.dmg` only):** After dragging `danDown (Beta).app` into `/Applications`, run `xattr -r -d com.apple.quarantine /Applications/danDown\ \(Beta\).app`.
+> - **Windows:** If SmartScreen appears, choose **More info** → **Run anyway**.
 
 ## Browser Extensions
 
-Pair the desktop app with the official browser extension for one-click interception and media detection:
+Pair the desktop app with the companion extension for automatic download capture and media detection:
 
-| Browser                             | Store                                                                                                                               |
-| :---------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------- |
-| **Chrome, Edge, Brave, Opera, Arc** | [Install from Chrome Web Store](https://chromewebstore.google.com/detail/dandown-download-manager/jhknfnjnndeaiccohmnkoffkgffbhoab) |
-| **Firefox, Zen, LibreWolf**         | [Install from Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/dandown/)                                             |
+| Browser                             | Install                                                                                                                |
+| :---------------------------------- | :--------------------------------------------------------------------------------------------------------------------- |
+| **Chrome, Edge, Brave, Opera, Arc** | [Chrome Web Store](https://chromewebstore.google.com/detail/dandown-download-manager/jhknfnjnndeaiccohmnkoffkgffbhoab) |
+| **Firefox, Zen, LibreWolf**         | [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/dandown/)                                             |
 
-> For local development, load `browser-extension/` unpacked via `chrome://extensions` or use **Settings → Open Extension Folder** inside danDown.
-
----
+To test local extension changes, load `browser-extension/` unpacked in `chrome://extensions` or open it directly via **Settings → Open Extension Folder** inside danDown.
 
 ## Smart Folder Layout
 
-By default, danDown automatically routes downloads into dedicated subdirectories inside your configured downloads folder:
+By default, danDown routes every download into a clean category directory inside your downloads folder:
 
 ```text
 danDown/
@@ -149,34 +96,33 @@ danDown/
 └── other/       # Everything else
 ```
 
----
-
 ## Architecture
 
-| Layer              | Stack                              | Responsibility                                                                  |
-| :----------------- | :--------------------------------- | :------------------------------------------------------------------------------ |
-| **Core Engine**    | Rust + Tokio                       | Async chunked HTTP downloader, retry/backoff scheduler, and tray lifecycle      |
-| **Sidecars**       | `aria2c`, `yt-dlp`, `ffmpeg`       | BitTorrent/Magnet/FTP downloads, 1,000+ site extraction, and audio/video muxing |
-| **Browser Bridge** | Rust (`127.0.0.1:17890`)           | Localhost IPC with strict Origin validation (extension & Tauri origins only)    |
-| **Desktop Shell**  | Tauri v2                           | Native cross-platform windowing, capabilities, and OS integration               |
-| **Frontend**       | Next.js + Tailwind CSS + shadcn/ui | Responsive Light/Dark UI, live SVG speed/disk telemetry, and queue controls     |
-| **Persistence**    | SQLite (`sqlx`)                    | Crash-safe download state, chunk metadata, and queue history                    |
+```mermaid
+flowchart LR
+  Ext["Browser Extension<br/>(Chrome / Firefox)"] -->|"Origin-validated HTTP<br/>127.0.0.1:17890"| Bridge["Rust Local Bridge"]
+  UI["Next.js + Tailwind UI<br/>(Tauri WebView)"] <-->|"Tauri IPC"| Core["Rust + Tokio Core"]
+  Bridge --> Core
+  Core --> HTTP["Chunked HTTP Engine"]
+  Core --> Aria["aria2c Sidecar<br/>(Torrent / Magnet / FTP)"]
+  Core --> Ytdlp["yt-dlp + ffmpeg<br/>(Video & Audio)"]
+  Core --> DB[("SQLite (sqlx)")]
+```
 
----
+| Directory              | Description                                                                                                                                                                          |
+| :--------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src-tauri/`           | Rust backend, chunked HTTP engine, SQLite persistence, origin-validated localhost bridge (`127.0.0.1:17890`), tray lifecycle, and sidecar controllers (`aria2c`, `yt-dlp`, `ffmpeg`) |
+| `app/` & `components/` | Next.js 15 + Tailwind CSS + shadcn/ui desktop interface, Light/Dark themes, live speed/disk telemetry, and queue management                                                          |
+| `browser-extension/`   | Chrome MV3 and Firefox WebExtension source (`manifest.json` & `manifest.firefox.json`)                                                                                               |
+| `scripts/`             | Build, sidecar preparation, version bumping, and extension packaging utilities                                                                                                       |
 
-## Privacy & Security
-
-- **Zero Telemetry:** danDown does not collect usage analytics, download URLs, or personal data.
-- **Local-Only Storage:** Download history, queues, and settings stay strictly on your machine in local SQLite storage.
-- **Hardened Local Bridge:** The localhost extension bridge (`127.0.0.1:17890`) validates `Origin` headers and rejects external web origins with `403 Forbidden`.
-- **Reproducible CI Builds:** Every release installer is built directly on GitHub Actions with published `SHA256SUMS.txt` checksums and GitHub build attestations.
-
----
+> [!IMPORTANT]
+> **Local Bridge Security:** The desktop bridge binds strictly to `127.0.0.1:17890`, validates incoming `Origin` headers against extension and Tauri origins, and rejects external web origins with `403 Forbidden`. All release artifacts are built in GitHub Actions with published `SHA256SUMS.txt` checksums and build provenance attestations.
 
 ## Build from Source
 
 <details>
-<summary><strong>Prerequisites (Rust, Node.js, Tauri v2)</strong></summary>
+<summary><strong>Prerequisites (Rust, Node.js, pnpm, Tauri v2)</strong></summary>
 
 <br />
 
@@ -190,25 +136,20 @@ danDown/
 </details>
 
 ```bash
-# 1. Clone & install dependencies
+# 1. Clone and install dependencies
 git clone https://github.com/DanialZaree/danDown.git
 cd danDown
 pnpm install
 
-# 2. Run in development mode
+# 2. Start the desktop app in development mode
 pnpm tauri dev
 
-# 3. Build production installers (output: src-tauri/target/release/bundle/)
+# 3. Run Rust unit tests
+pnpm test
+
+# 4. Build production installers (output: src-tauri/target/release/bundle/)
 pnpm tauri build
 
-# 4. Package Chrome & Firefox browser extensions (output: dist/)
+# 5. Package Chrome & Firefox extensions (output: dist/)
 pnpm package:extension
 ```
-
----
-
-## Contributing & License
-
-Contributions, bug reports, and feature requests are welcome — feel free to open an [issue](https://github.com/DanialZaree/danDown/issues) or submit a pull request.
-
-Dual-licensed under **[MIT](LICENSE-MIT)** or **[Apache-2.0](LICENSE-APACHE)** at your option.
