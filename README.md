@@ -35,13 +35,15 @@ If you like **danDown**, consider starring the repository — it helps others di
 
 ## Features
 
-- **Dual-Engine Downloads** — Multi-threaded chunked Rust HTTP/HTTPS engine alongside bundled `aria2c` for BitTorrent (`.torrent`), Magnet links, FTP, and SFTP.
-- **Video & Audio Extraction (1,000+ Sites)** — Bundled `yt-dlp` and `ffmpeg` with a 2-column quality picker for YouTube, SoundCloud, Bandcamp, Mixcloud, Audiomack, and more, including M4A and 320 kbps MP3 audio extraction.
-- **Official Browser Extensions** — Seamless interception for Chrome, Edge, Brave, Opera, and Firefox with an interactive capture dialog, multi-link selection pill, floating media button, and signed CDN filename detection.
-- **Smart Auto-Categorization** — Automatically organizes completed files into structured folders under `danDown/` (`video`, `audio`, `img`, `archives`, `programs`, `documents`, `other`).
-- **Crash-Safe Persistence** — SQLite-backed chunk tracking survives restarts and crashes, with exponential backoff retries, named download queues, batch link extraction from raw text/HTML/Markdown, speed limits, scheduling, proxies, custom headers, and cookies.
-- **Native Desktop Experience** — Light and Dark themes, live Internet & Disk I/O telemetry charts, system tray background mode, optional auto-startup, and an in-app updater.
-- **Privacy-First by Design** — Zero telemetry or analytics. All queues, history, and settings remain strictly local.
+| Feature                                     | Details                                                                                                                                                                                                                 |
+| :------------------------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Dual-Engine Downloads**                   | Multi-threaded chunked Rust HTTP/HTTPS engine alongside bundled `aria2c` for BitTorrent (`.torrent`), Magnet links, FTP, and SFTP.                                                                                      |
+| **Video & Audio Extraction (1,000+ Sites)** | Bundled `yt-dlp` and `ffmpeg` with a 2-column quality picker for YouTube, SoundCloud, Bandcamp, Mixcloud, Audiomack, and more — including M4A and 320 kbps MP3 audio extraction.                                        |
+| **Official Browser Extensions**             | Seamless interception for Chrome, Edge, Brave, Opera, and Firefox with an interactive capture dialog, multi-link selection pill, floating media button, and signed CDN filename detection.                              |
+| **Smart Auto-Categorization**               | Automatically organizes completed files into structured folders under `danDown/` (`video`, `audio`, `img`, `archives`, `programs`, `documents`, `other`).                                                               |
+| **Crash-Safe Persistence**                  | SQLite-backed chunk tracking survives restarts and crashes, with exponential backoff retries, named queues, batch link extraction from raw text/HTML/Markdown, speed limits, scheduling, proxies, headers, and cookies. |
+| **Native Desktop Experience**               | Light and Dark themes, live Internet & Disk I/O telemetry charts, system tray background mode, optional auto-startup, and an in-app updater.                                                                            |
+| **Privacy-First by Design**                 | Zero telemetry or analytics. All queues, history, and settings remain strictly local.                                                                                                                                   |
 
 ## Installation
 
