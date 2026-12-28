@@ -30,6 +30,10 @@
   </a>
 </p>
 
+<p align="center">
+  <img src="./docs/store-assets/screenshot-1-1280x800.png" alt="danDown Desktop App & Browser Extension" width="840" />
+</p>
+
 ---
 
 ## Features
