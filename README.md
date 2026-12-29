@@ -5,7 +5,8 @@
 
 # danDown
 
-[![Latest Release](https://img.shields.io/github/v/release/DanialZaree/danDown?style=flat-square&label=Release&color=111113)](https://github.com/DanialZaree/danDown/releases/latest)
+[![Latest Release](https://img.shields.io/github/v/release/DanialZaree/danDown?style=flat-square&label=Release&color=111113)](https://dandown.tech)
+[![Website](https://img.shields.io/badge/Website-dandown.tech-111113?style=flat-square)](https://dandown.tech)
 [![Platforms](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-2563eb?style=flat-square)](https://dandown.tech)
 [![Chrome Web Store](https://img.shields.io/badge/Chrome-Extension-16a34a?style=flat-square&logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/dandown-download-manager/jhknfnjnndeaiccohmnkoffkgffbhoab)
 [![Firefox Add-ons](https://img.shields.io/badge/Firefox-Add--on-ff7139?style=flat-square&logo=firefox&logoColor=white)](https://addons.mozilla.org/en-US/firefox/addon/dandown/)
@@ -80,7 +81,7 @@ The Homebrew cask automatically clears Gatekeeper quarantine attributes and appl
 
 ### Windows, macOS & Linux Installers
 
-Download the latest release from **[dandown.tech](https://dandown.tech)** or **[GitHub Releases](https://github.com/DanialZaree/danDown/releases/latest)**:
+Download the latest release from **[dandown.tech](https://dandown.tech)**:
 
 | Platform    | Architecture            | Package                       |
 | :---------- | :---------------------- | :---------------------------- |
