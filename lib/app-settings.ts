@@ -108,7 +108,7 @@ export function getAppSettings(): AppSettings {
     const merged: AppSettings = {
       ...DEFAULT_APP_SETTINGS,
       ...parsed,
-      chunkCount: Math.min(16, Math.max(1, Number(parsed.chunkCount ?? 8))),
+      chunkCount: Math.min(32, Math.max(1, Number(parsed.chunkCount ?? 8))),
       maxConcurrentDownloads: Math.min(
         16,
         Math.max(1, Number(parsed.maxConcurrentDownloads ?? 16)),

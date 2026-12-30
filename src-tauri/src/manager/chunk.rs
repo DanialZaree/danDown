@@ -8,7 +8,7 @@ use blake3::{Hash, Hasher};
 
 use crate::{dispatch, registry::Registry};
 
-pub const MAX_CHUNKS: u64 = 16;
+pub const MAX_CHUNKS: u64 = 32;
 pub const MIN_INITIAL_CHUNK_BYTES: u64 = 256 * 1024;
 pub const UNKNOWN_SIZE_END: i64 = i64::MAX;
 
@@ -129,9 +129,10 @@ mod tests {
     }
 
     #[test]
-    fn effective_chunk_count_respects_16_cap_and_small_files() {
+    fn effective_chunk_count_respects_32_cap_and_small_files() {
         assert_eq!(DownloadsManager::effective_chunk_count(16, 100 * 1024 * 1024), 16);
-        assert_eq!(DownloadsManager::effective_chunk_count(32, 100 * 1024 * 1024), 16);
+        assert_eq!(DownloadsManager::effective_chunk_count(32, 100 * 1024 * 1024), 32);
+        assert_eq!(DownloadsManager::effective_chunk_count(64, 100 * 1024 * 1024), 32);
         assert_eq!(DownloadsManager::effective_chunk_count(8, 100 * 1024), 1);
         assert_eq!(DownloadsManager::effective_chunk_count(8, 600 * 1024), 2);
     }

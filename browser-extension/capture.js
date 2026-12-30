@@ -162,6 +162,7 @@ const CONNECTION_OPTIONS = [
   { value: 8, label: '8 connections' },
   { value: 12, label: '12 connections' },
   { value: 16, label: '16 connections' },
+  { value: 32, label: '32 connections' },
 ];
 let selectedCategory = 'General';
 let selectedChunks = 8;

@@ -286,7 +286,7 @@ async fn handle_authorized_request(
                         .map(str::trim)
                         .filter(|s| !s.is_empty())
                         .map(String::from);
-                    guard.chunk_count = parsed.chunk_count.clamp(1, 16);
+                    guard.chunk_count = parsed.chunk_count.clamp(1, 32);
                     guard.auto_categorize_folders = parsed.auto_categorize_folders;
                     guard.duplicate_policy =
                         match parsed.duplicate_policy.trim().to_ascii_lowercase().as_str() {

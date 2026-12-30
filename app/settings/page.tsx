@@ -734,7 +734,7 @@ export default function SettingsPage() {
             <Slider
               className="w-36"
               min={1}
-              max={16}
+              max={32}
               step={1}
               value={[settings.chunkCount]}
               onValueChange={(v) => updateSettings({ preset: 'custom', chunkCount: v[0] })}

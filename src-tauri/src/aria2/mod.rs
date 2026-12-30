@@ -410,13 +410,14 @@ pub fn to_rpc_options(
         }
     }
 
-    let conns = options.chunk_count.clamp(1, 16) as u32;
+    let conns = options.chunk_count.clamp(1, 32) as u32;
     RpcDownloadOptions {
         dir: Some(dir.to_string()),
         out: out_file.filter(|s| !s.is_empty()).map(str::to_string),
         header: (!header_lines.is_empty()).then_some(header_lines),
         split: Some(conns),
-        max_connection_per_server: Some(conns),
+        // Standard aria2c rejects max-connection-per-server > 16.
+        max_connection_per_server: Some(conns.min(16)),
         extra,
     }
 }
