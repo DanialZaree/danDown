@@ -17,6 +17,7 @@ pub struct Task {
     pub name: String,
     pub status: TaskStatus,
     #[serde(skip)]
+    #[allow(dead_code)]
     pub start_time: Instant,
 }
 
@@ -36,7 +37,7 @@ pub trait SystemActions {
 
 impl SystemActions for Registry {
     async fn check_available_permit() -> anyhow::Result<()> {
-        queue_spawn!("check_available_permit_action", {
+        let _ = queue_spawn!("check_available_permit_action", {
             let state = Arc::clone(&Self::get_state());
             let pending_queue = Arc::clone(&state.pending_queue);
 
@@ -81,7 +82,7 @@ impl SystemActions for Registry {
 
                         if permit_available {
                             pending_queue.lock().await.pop_front();
-                            dispatch!(registry, PrepareDownloadData, (download_id));
+                            let _ = dispatch!(registry, PrepareDownloadData, (download_id));
                         }
                     }
                     Err(_) => {

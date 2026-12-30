@@ -54,7 +54,7 @@ impl DownloadWorker {
             && st != DownloadStatus::Unknown
         {
             *last_status_lock = st.clone();
-            dispatch!(manager, UpdateDownloadStatus, (st, msg, self.download_id));
+            let _ = dispatch!(manager, UpdateDownloadStatus, (st, msg, self.download_id));
         }
     }
 

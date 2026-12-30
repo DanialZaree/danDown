@@ -86,7 +86,7 @@ impl super::File {
         let io_error = Arc::new(OnceLock::new());
         let io_error_writer = Arc::clone(&io_error);
 
-        spawn!("file_writer", {
+        let _ = spawn!("file_writer", {
             let mut writer = BufWriter::with_capacity(BUFFER_CAPACITY, file);
             let mut cursor: Option<u64> = None;
 

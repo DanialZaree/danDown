@@ -7,12 +7,11 @@ mod handlers;
 
 use std::{
     collections::HashMap,
-    sync::{atomic::Ordering, RwLock},
+    sync::{atomic::Ordering, LazyLock, RwLock},
     time::Duration,
 };
 
 use log::{debug, warn};
-use once_cell::sync::Lazy;
 use serde::{Deserialize, Serialize};
 use tauri::Manager;
 use tokio::{
@@ -75,10 +74,10 @@ impl Default for AppDefaultsPayload {
     }
 }
 
-static APP_DEFAULTS: Lazy<RwLock<AppDefaultsPayload>> =
-    Lazy::new(|| RwLock::new(AppDefaultsPayload::default()));
+static APP_DEFAULTS: LazyLock<RwLock<AppDefaultsPayload>> =
+    LazyLock::new(|| RwLock::new(AppDefaultsPayload::default()));
 
-static EXTENSION_COOKIES: Lazy<RwLock<String>> = Lazy::new(|| RwLock::new(String::new()));
+static EXTENSION_COOKIES: LazyLock<RwLock<String>> = LazyLock::new(|| RwLock::new(String::new()));
 
 
 pub(super) fn persisted_cookies_path() -> Option<std::path::PathBuf> {

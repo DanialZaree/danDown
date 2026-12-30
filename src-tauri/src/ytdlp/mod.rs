@@ -3,10 +3,12 @@ mod probe;
 mod progress;
 mod tools;
 
-use std::{sync::Arc, time::Duration};
+use std::{
+    sync::{Arc, LazyLock},
+    time::Duration,
+};
 
 use dashmap::DashMap;
-use once_cell::sync::Lazy;
 use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
@@ -82,10 +84,12 @@ pub(super) struct SpeedAndRemaining {
     pub(super) remaining_time: u64,
 }
 
-pub(super) static YTDLP_ACTIVE: Lazy<DashMap<i64, CancellationToken>> = Lazy::new(DashMap::new);
-pub(super) static YTDLP_PROGRESS: Lazy<DashMap<i64, (u64, u64)>> = Lazy::new(DashMap::new);
-pub(super) static YTDLP_SEMAPHORE: Lazy<Arc<tokio::sync::Semaphore>> =
-    Lazy::new(|| Arc::new(tokio::sync::Semaphore::new(3)));
+pub(super) static YTDLP_ACTIVE: LazyLock<DashMap<i64, CancellationToken>> =
+    LazyLock::new(DashMap::new);
+pub(super) static YTDLP_PROGRESS: LazyLock<DashMap<i64, (u64, u64)>> =
+    LazyLock::new(DashMap::new);
+pub(super) static YTDLP_SEMAPHORE: LazyLock<Arc<tokio::sync::Semaphore>> =
+    LazyLock::new(|| Arc::new(tokio::sync::Semaphore::new(3)));
 
 /// Returns `(downloaded_bytes, total_bytes)` pairs for all active `yt-dlp` downloads.
 pub fn snapshot_active_progress() -> Vec<(u64, u64)> {
@@ -95,11 +99,12 @@ pub fn snapshot_active_progress() -> Vec<(u64, u64)> {
 pub fn get_live_progress(download_id: i64) -> Option<(u64, u64)> {
     YTDLP_PROGRESS.get(&download_id).map(|entry| *entry.value())
 }
-pub(super) static FFMPEG_INSTALL_LOCK: Lazy<tokio::sync::Mutex<()>> =
-    Lazy::new(|| tokio::sync::Mutex::new(()));
-pub(super) static YTDLP_UPDATE_LOCK: Lazy<tokio::sync::Mutex<()>> = Lazy::new(|| tokio::sync::Mutex::new(()));
-static LAST_YT_STRATEGY: Lazy<std::sync::RwLock<Option<(CookieArg, Option<String>)>>> =
-    Lazy::new(|| std::sync::RwLock::new(None));
+pub(super) static FFMPEG_INSTALL_LOCK: LazyLock<tokio::sync::Mutex<()>> =
+    LazyLock::new(|| tokio::sync::Mutex::new(()));
+pub(super) static YTDLP_UPDATE_LOCK: LazyLock<tokio::sync::Mutex<()>> =
+    LazyLock::new(|| tokio::sync::Mutex::new(()));
+static LAST_YT_STRATEGY: LazyLock<std::sync::RwLock<Option<(CookieArg, Option<String>)>>> =
+    LazyLock::new(|| std::sync::RwLock::new(None));
 
 #[cfg(test)]
 mod tests {

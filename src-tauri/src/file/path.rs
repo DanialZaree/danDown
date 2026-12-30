@@ -5,6 +5,7 @@ use tokio::fs;
 use crate::registry::Registry;
 
 impl super::File {
+    #[allow(dead_code)]
     pub async fn get_default_path(file_name: &str) -> Result<String, String> {
         let home_dir = Registry::get_state()
             .app_handle

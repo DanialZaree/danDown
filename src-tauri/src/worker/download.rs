@@ -75,7 +75,7 @@ impl DownloadWorker {
             let worker_clone = Arc::clone(self);
             let cancel_token = Arc::clone(&cancel_token);
 
-            spawn!("download_chunk", {
+            let _ = spawn!("download_chunk", {
                 let mut chunk = initial_chunk;
                 let mut retries = 0;
 

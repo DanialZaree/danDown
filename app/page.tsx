@@ -4,7 +4,6 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { save } from '@tauri-apps/plugin-dialog';
-import { AnimatePresence, motion } from 'framer-motion';
 import {
   DownloadIcon,
   FileDown,
@@ -729,36 +728,30 @@ export default function Page() {
           />
         ) : (
           <div className="flex flex-col gap-2">
-            <AnimatePresence initial={false}>
-              {ordered.map((item, idx) => {
-                const highlighted = justPromotedId === item.id;
-                const inQueueOrder = Boolean(activeQueue && sortBy === 'recent');
-                return (
-                  <motion.div
-                    key={item.id}
-                    layout
-                    initial={highlighted ? { opacity: 0, y: 12 } : false}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -6 }}
-                    transition={{
-                      duration: 0.18,
-                      ease: 'easeOut',
-                    }}
-                    className={highlighted ? 'rounded-xl ring-2 ring-blue-500/40' : ''}
-                  >
-                    <DownloadItem
-                      download={item}
-                      selected={selectedIds.has(item.id)}
-                      selectionMode={selectedIds.size > 0}
-                      onToggleSelect={handleToggleSelect}
-                      queueId={inQueueOrder ? activeQueue?.id : null}
-                      canMoveUp={inQueueOrder && idx > 0}
-                      canMoveDown={inQueueOrder && idx < ordered.length - 1}
-                    />
-                  </motion.div>
-                );
-              })}
-            </AnimatePresence>
+            {ordered.map((item, idx) => {
+              const highlighted = justPromotedId === item.id;
+              const inQueueOrder = Boolean(activeQueue && sortBy === 'recent');
+              return (
+                <div
+                  key={item.id}
+                  className={
+                    highlighted
+                      ? 'animate-in fade-in slide-in-from-bottom-2 rounded-xl ring-2 ring-blue-500/40 duration-200'
+                      : ''
+                  }
+                >
+                  <DownloadItem
+                    download={item}
+                    selected={selectedIds.has(item.id)}
+                    selectionMode={selectedIds.size > 0}
+                    onToggleSelect={handleToggleSelect}
+                    queueId={inQueueOrder ? activeQueue?.id : null}
+                    canMoveUp={inQueueOrder && idx > 0}
+                    canMoveDown={inQueueOrder && idx < ordered.length - 1}
+                  />
+                </div>
+              );
+            })}
           </div>
         )}
 

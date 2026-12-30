@@ -4,13 +4,15 @@
 use std::{
     path::{Path, PathBuf},
     process::Stdio,
-    sync::atomic::{AtomicBool, Ordering},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        LazyLock,
+    },
     time::Duration,
 };
 
 use dashmap::{DashMap, DashSet};
 use log::{debug, warn};
-use once_cell::sync::Lazy;
 use serde::Serialize;
 use tokio::{
     process::{Child, Command},
@@ -58,12 +60,12 @@ pub struct LiveProgress {
     pub eta_secs: u64,
 }
 
-static RUNTIME: Lazy<Mutex<Option<Aria2Runtime>>> = Lazy::new(|| Mutex::new(None));
-static SIDECAR_CLIENT: Lazy<Mutex<Option<Aria2Client>>> = Lazy::new(|| Mutex::new(None));
-static ACTIVE_GIDS: Lazy<DashMap<i64, String>> = Lazy::new(DashMap::new);
-static KNOWN_TOTALS: Lazy<DashMap<i64, u64>> = Lazy::new(DashMap::new);
-static LIVE_PROGRESS: Lazy<DashMap<i64, LiveProgress>> = Lazy::new(DashMap::new);
-static IN_FLIGHT_OPS: Lazy<DashSet<i64>> = Lazy::new(DashSet::new);
+static RUNTIME: LazyLock<Mutex<Option<Aria2Runtime>>> = LazyLock::new(|| Mutex::new(None));
+static SIDECAR_CLIENT: LazyLock<Mutex<Option<Aria2Client>>> = LazyLock::new(|| Mutex::new(None));
+static ACTIVE_GIDS: LazyLock<DashMap<i64, String>> = LazyLock::new(DashMap::new);
+static KNOWN_TOTALS: LazyLock<DashMap<i64, u64>> = LazyLock::new(DashMap::new);
+static LIVE_PROGRESS: LazyLock<DashMap<i64, LiveProgress>> = LazyLock::new(DashMap::new);
+static IN_FLIGHT_OPS: LazyLock<DashSet<i64>> = LazyLock::new(DashSet::new);
 static POLLER_RUNNING: AtomicBool = AtomicBool::new(false);
 
 struct OpGuard(i64);
@@ -113,7 +115,11 @@ pub fn find_aria2_binary(custom_path: Option<&str>) -> Option<PathBuf> {
         }
     }
 
-    let bin_name = if cfg!(windows) { "aria2c.exe" } else { "aria2c" };
+    let bin_name = if cfg!(windows) {
+        "aria2c.exe"
+    } else {
+        "aria2c"
+    };
 
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
@@ -371,7 +377,10 @@ pub fn to_rpc_options(
         extra.insert("max-tries".into(), retries.max(0).to_string().into());
     }
     if let Some(timeout) = options.timeout_secs {
-        extra.insert("timeout".into(), (timeout.max(5.0) as i64).to_string().into());
+        extra.insert(
+            "timeout".into(),
+            (timeout.max(5.0) as i64).to_string().into(),
+        );
     }
     if let Some(proxy) = &options.proxy {
         match proxy {
@@ -450,7 +459,11 @@ fn parse_cd_filename_value(raw: &str) -> Option<String> {
                     .or_else(|| v.strip_prefix("utf-8''"))
                     .unwrap_or(v);
                 let decoded = percent_decode_uri_component(v);
-                let clean = decoded.rsplit(['/', '\\']).next().unwrap_or(&decoded).trim();
+                let clean = decoded
+                    .rsplit(['/', '\\'])
+                    .next()
+                    .unwrap_or(&decoded)
+                    .trim();
                 if !clean.is_empty() {
                     return Some(clean.to_string());
                 }
@@ -459,7 +472,11 @@ fn parse_cd_filename_value(raw: &str) -> Option<String> {
             if let Some((_, val)) = trimmed.split_once('=') {
                 let v = val.trim().trim_matches('"').trim_matches('\'');
                 let decoded = percent_decode_uri_component(v);
-                let clean = decoded.rsplit(['/', '\\']).next().unwrap_or(&decoded).trim();
+                let clean = decoded
+                    .rsplit(['/', '\\'])
+                    .next()
+                    .unwrap_or(&decoded)
+                    .trim();
                 if !clean.is_empty() {
                     plain = Some(clean.to_string());
                 }
@@ -565,7 +582,9 @@ async fn start_download_inner(
 
     let mut rpc_opts = to_rpc_options(&dir, out_name, options);
     if force_fresh_overwrite {
-        rpc_opts.extra.insert("allow-overwrite".into(), "true".into());
+        rpc_opts
+            .extra
+            .insert("allow-overwrite".into(), "true".into());
         rpc_opts.extra.insert("continue".into(), "false".into());
         rpc_opts
             .extra
@@ -854,7 +873,10 @@ async fn poll_single(client: &Aria2Client, download_id: i64, gid: &str) -> Resul
         },
     );
 
-    Emitter::emit_event(&format!("downloaded_bytes_{download_id}"), task.completed_length);
+    Emitter::emit_event(
+        &format!("downloaded_bytes_{download_id}"),
+        task.completed_length,
+    );
     Emitter::emit_event(&format!("wrote_bytes_{download_id}"), task.completed_length);
     Emitter::emit_event(&format!("disk_speed_{download_id}"), speed_kb);
     Emitter::emit_event(
@@ -915,7 +937,9 @@ async fn poll_single(client: &Aria2Client, download_id: i64, gid: &str) -> Resul
                 .as_deref()
                 .map(|m| {
                     let lower = m.to_ascii_lowercase();
-                    lower.contains("ssl/tls") || lower.contains("tls") || lower.contains("handshake")
+                    lower.contains("ssl/tls")
+                        || lower.contains("tls")
+                        || lower.contains("handshake")
                 })
                 .unwrap_or(false);
 
@@ -1015,8 +1039,7 @@ mod tests {
 
     #[test]
     fn infers_magnet_and_http_names() {
-        let (name, ext) =
-            infer_name_from_uri("magnet:?xt=urn:btih:1234&dn=Ubuntu+24.04+LTS");
+        let (name, ext) = infer_name_from_uri("magnet:?xt=urn:btih:1234&dn=Ubuntu+24.04+LTS");
         assert_eq!(name, "Ubuntu 24.04 LTS");
         assert_eq!(ext, "torrent");
 

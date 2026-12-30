@@ -3,7 +3,7 @@ use std::{
     path::PathBuf,
     sync::{
         atomic::{AtomicU64, Ordering},
-        Arc,
+        Arc, LazyLock,
     },
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
@@ -11,7 +11,6 @@ use std::{
 use anyhow::{anyhow, Context};
 use dashmap::DashMap;
 use futures_util::future::join_all;
-use once_cell::sync::Lazy;
 use serde::{Deserialize, Serialize};
 use tauri_plugin_http::reqwest::Url;
 use tokio::select;
@@ -30,7 +29,8 @@ use crate::{
     worker::{DownloadStatus, DownloadWorker},
 };
 
-static SCHEDULED_DOWNLOADS: Lazy<DashMap<i64, CancellationToken>> = Lazy::new(DashMap::new);
+static SCHEDULED_DOWNLOADS: LazyLock<DashMap<i64, CancellationToken>> =
+    LazyLock::new(DashMap::new);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]

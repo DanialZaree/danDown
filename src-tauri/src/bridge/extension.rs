@@ -2,11 +2,10 @@ use std::{
     path::PathBuf,
     sync::{
         atomic::{AtomicBool, Ordering},
-        RwLock,
+        LazyLock, RwLock,
     },
 };
 
-use once_cell::sync::Lazy;
 use serde::{Deserialize, Serialize};
 use tauri::Manager;
 use tokio::{io::AsyncWriteExt, net::TcpStream};
@@ -31,7 +30,8 @@ pub(super) struct ExtensionStatusResponse {
 }
 
 pub(super) static EXT_CONNECTED_SESSION: AtomicBool = AtomicBool::new(false);
-static EXT_BANNER_STATE: Lazy<RwLock<Option<ExtBannerState>>> = Lazy::new(|| RwLock::new(None));
+static EXT_BANNER_STATE: LazyLock<RwLock<Option<ExtBannerState>>> =
+    LazyLock::new(|| RwLock::new(None));
 
 tokio::task_local! {
     pub(super) static REQUEST_ORIGIN: Option<String>;

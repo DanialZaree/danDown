@@ -197,7 +197,7 @@ impl DownloadActions for Registry {
             }),
         );
 
-        dispatch!(manager, StartDownload, (download.id));
+        let _ = dispatch!(manager, StartDownload, (download.id));
 
         Ok(())
     }

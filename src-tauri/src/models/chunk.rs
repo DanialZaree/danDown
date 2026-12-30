@@ -12,6 +12,7 @@ pub struct DownloadChunk {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[allow(dead_code)]
 pub struct NewChunk {
     pub download_id: i64,
     pub chunk_index: i64,

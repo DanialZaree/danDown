@@ -3,7 +3,7 @@ use std::time::Duration;
 
 impl super::DownloadsManager {
     pub(super) fn start_monitoring() {
-        monitors_spawn!(
+        let _ = monitors_spawn!(
             ("report_downloaded_bytes", Duration::from_millis(250), {
                 Self::report_downloaded_bytes();
             }),
