@@ -1,8 +1,8 @@
 'use client';
 
+import { Clock } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-import { Clock } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { TimePicker } from '@/components/ui/date-time-picker';
 import {

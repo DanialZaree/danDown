@@ -1,7 +1,5 @@
 'use client';
 
-import { memo } from 'react';
-
 import {
   Copy,
   ExternalLink,
@@ -12,7 +10,8 @@ import {
   Play,
   RotateCw,
   Trash2,
-} from '@/components/icons';
+} from 'lucide-react';
+import { memo } from 'react';
 
 import ActionButtons, { DownloadActionDialogs, useDownloadRowActions } from './action-buttons';
 import { FileIcon } from './file-icon';

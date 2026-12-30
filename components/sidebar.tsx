@@ -3,9 +3,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { openUrl } from '@tauri-apps/plugin-opener';
-import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState } from 'react';
-
 import {
   ExternalLink,
   FileIcon,
@@ -16,7 +13,10 @@ import {
   Settings as SettingsIcon,
   Trash2,
   X,
-} from '@/components/icons';
+} from 'lucide-react';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect, useMemo, useRef, useState } from 'react';
+
 import { Button } from '@/components/ui/button';
 import {
   ContextMenu,

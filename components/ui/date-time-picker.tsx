@@ -1,6 +1,6 @@
 'use client';
 
-import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Clock, X } from '@/components/icons';
+import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Clock, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -83,13 +83,21 @@ export function TimePicker({
           <Clock className="text-muted-foreground h-3.5 w-3.5 shrink-0" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="border-border bg-popover w-56 p-2.5" align="start">
+      <PopoverContent
+        className="border-border bg-popover w-56 p-2.5"
+        align="start"
+        onWheel={(e) => e.stopPropagation()}
+        onTouchMove={(e) => e.stopPropagation()}
+      >
         <div className="grid grid-cols-3 gap-1.5 text-xs">
           <div>
             <div className="text-muted-foreground mb-1 text-center text-[10px] font-medium uppercase">
               Hr
             </div>
-            <div className="max-h-40 space-y-0.5 overflow-y-auto pr-0.5">
+            <div
+              onWheel={(e) => e.stopPropagation()}
+              className="max-h-40 space-y-0.5 overflow-y-auto overscroll-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
               {hours.map((h) => (
                 <button
                   key={h}
@@ -112,7 +120,10 @@ export function TimePicker({
             <div className="text-muted-foreground mb-1 text-center text-[10px] font-medium uppercase">
               Min
             </div>
-            <div className="max-h-40 space-y-0.5 overflow-y-auto pr-0.5">
+            <div
+              onWheel={(e) => e.stopPropagation()}
+              className="max-h-40 space-y-0.5 overflow-y-auto overscroll-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
               {minutes.map((m) => (
                 <button
                   key={m}

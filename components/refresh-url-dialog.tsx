@@ -1,10 +1,10 @@
 'use client';
 
 import { invoke } from '@tauri-apps/api/core';
+import { Link2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
-import { Link2 } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {

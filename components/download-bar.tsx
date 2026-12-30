@@ -4,11 +4,11 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { open } from '@tauri-apps/plugin-dialog';
+import { DownloadIcon, FileUp, Link2, ListPlus, SlidersHorizontal } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import { DownloadIcon, FileUp, Link2, ListPlus, SlidersHorizontal } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { extractUrlsFromText, getAppSettings, isSupportedVideoSiteUrl } from '@/lib/app-settings';

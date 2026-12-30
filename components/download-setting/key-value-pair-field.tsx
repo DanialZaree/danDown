@@ -1,6 +1,5 @@
+import { Plus, Trash2 } from 'lucide-react';
 import { useFieldArray, useFormContext } from 'react-hook-form';
-
-import { Plus, Trash2 } from '@/components/icons';
 
 import { Button } from '../ui/button';
 import { FormControl, FormField, FormItem } from '../ui/form';

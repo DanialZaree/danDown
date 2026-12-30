@@ -1,9 +1,6 @@
 'use client';
 
 import { invoke } from '@tauri-apps/api/core';
-import { useCallback, useState } from 'react';
-import { toast } from 'sonner';
-
 import {
   ArrowDown,
   ArrowUp,
@@ -17,7 +14,10 @@ import {
   Play,
   RotateCw,
   Trash2,
-} from '@/components/icons';
+} from 'lucide-react';
+import { useCallback, useState } from 'react';
+import { toast } from 'sonner';
+
 import { getAppSettings } from '@/lib/app-settings';
 import { moveDownloadInQueue } from '@/lib/queues';
 

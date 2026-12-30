@@ -1,9 +1,6 @@
 'use client';
 
 import { openUrl } from '@tauri-apps/plugin-opener';
-import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
-
 import {
   ClipboardPaste,
   Copy,
@@ -15,7 +12,9 @@ import {
   TextSelect,
   Undo2,
   X,
-} from '@/components/icons';
+} from 'lucide-react';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
 
 export const CHROME_WEB_STORE_URL =
   'https://chromewebstore.google.com/detail/dandown-download-manager/jhknfnjnndeaiccohmnkoffkgffbhoab';

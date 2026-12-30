@@ -12,7 +12,8 @@ import {
   SearchX,
   ShieldCheck,
   SlidersHorizontal,
-} from '@/components/icons';
+} from 'lucide-react';
+
 import { Button } from '@/components/ui/button';
 
 import { BrandSquircleBadge } from './brand-logo';

@@ -27,7 +27,7 @@ import {
   FileX,
   Package,
   Presentation,
-} from '@/components/icons';
+} from 'lucide-react';
 
 export function FileIcon({ extension }: { extension: string }) {
   const iconClass = 'w-5 h-5';

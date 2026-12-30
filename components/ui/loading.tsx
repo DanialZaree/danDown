@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { Loader2Icon } from '@/components/icons';
+import { Loader2Icon } from "lucide-react";
 
 interface LoadingProps {
   className?: string;

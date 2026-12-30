@@ -2,9 +2,6 @@
 
 import { invoke } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-dialog';
-import { useEffect, useMemo, useState } from 'react';
-import { toast } from 'sonner';
-
 import {
   Film,
   FolderOpen,
@@ -14,7 +11,10 @@ import {
   Music,
   RefreshCw,
   Search,
-} from '@/components/icons';
+} from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
+
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
