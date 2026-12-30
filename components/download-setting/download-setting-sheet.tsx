@@ -96,15 +96,17 @@ export default function DownloadSettingSheet({
       }, {});
 
     const proxy =
-      values.proxy?.type !== 'none' && values.proxy?.type !== 'system'
-        ? {
-            type: values.proxy.type.toLowerCase(),
-            host: values.proxy.host,
-            port: values.proxy.port,
-            username: values.proxy?.auth?.username,
-            password: values.proxy?.auth?.password,
-          }
-        : undefined;
+      values.proxy?.type === 'system'
+        ? { type: 'system' }
+        : values.proxy?.type && values.proxy.type !== 'none'
+          ? {
+              type: values.proxy.type.toLowerCase(),
+              host: values.proxy.host,
+              port: values.proxy.port,
+              username: values.proxy?.auth?.username?.trim() || undefined,
+              password: values.proxy?.auth?.password || undefined,
+            }
+          : undefined;
     const headers = kvToRecord(values.headers);
     const cookies = kvToRecord(values.cookies);
 

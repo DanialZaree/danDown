@@ -331,7 +331,10 @@ impl super::DownloadsManager {
 
         // HLS (.m3u8) and DASH (.mpd) playlists must use the native stream engine
         // so all media segments are fetched and stitched into a playable file.
+        // SOCKS5 proxies are also routed through the native engine because aria2c does not support SOCKS5.
+        let uses_socks5_proxy = matches!(options.proxy, Some(ProxyType::Socks5 { .. }));
         let wants_aria2 = !is_stream_playlist
+            && !uses_socks5_proxy
             && (!matches!(options.engine, Some(DownloadEngine::Native)) || is_aria2_only_scheme);
 
         if is_aria2_only_scheme

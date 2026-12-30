@@ -78,8 +78,7 @@ impl super::Client {
         }
     }
 
-    pub(super) fn get_proxy(proxy: &ProxyType) -> Result<Proxy, reqwest::Error> {
-        let proxy = Self::build_proxy(proxy).unwrap();
-        Proxy::all(proxy)
+    pub(super) fn get_proxy(proxy: &ProxyType) -> Option<Result<Proxy, reqwest::Error>> {
+        Self::build_proxy(proxy).map(Proxy::all)
     }
 }

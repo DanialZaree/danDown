@@ -37,8 +37,9 @@ impl super::Client {
         match proxy {
             Some(ProxyType::System) => {}
             Some(custom_proxy) => match Self::get_proxy(custom_proxy) {
-                Ok(p) => builder = builder.proxy(p),
-                Err(e) => Emitter::emit_error(e.to_string()),
+                Some(Ok(p)) => builder = builder.proxy(p),
+                Some(Err(e)) => Emitter::emit_error(e.to_string()),
+                None => {}
             },
             None => builder = builder.no_proxy(),
         };

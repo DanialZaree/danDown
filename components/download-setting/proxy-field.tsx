@@ -40,7 +40,7 @@ export default function ProxyField() {
   }, [proxyType, setValue]);
 
   return (
-    <div className="space-y-4 rounded-lg border p-2">
+    <div className="space-y-4 rounded-lg border p-3">
       <FormField
         control={control}
         name="proxy.type"
@@ -66,7 +66,7 @@ export default function ProxyField() {
       />
       {proxyType !== 'none' && proxyType !== 'system' && (
         <div className="space-y-2">
-          <div className="flex items-end gap-2">
+          <div className="flex items-start gap-2">
             <FormField
               control={control}
               name="proxy.host"
@@ -80,14 +80,14 @@ export default function ProxyField() {
                 </FormItem>
               )}
             />
-            <div className="text-muted-foreground flex h-19 items-center px-1" aria-hidden>
+            <div className="text-muted-foreground mt-6 flex h-9 items-center px-0.5" aria-hidden>
               :
             </div>
             <FormField
               control={control}
               name="proxy.port"
               render={({ field }) => (
-                <FormItem className="w-20">
+                <FormItem className="w-24">
                   <FormLabel>Port</FormLabel>
                   <FormControl>
                     <Input
@@ -115,7 +115,15 @@ export default function ProxyField() {
                 <FormItem>
                   <FormLabel>Username</FormLabel>
                   <FormControl>
-                    <Input placeholder="username" {...field} value={field.value ?? ''} />
+                    <Input
+                      placeholder="Optional"
+                      {...field}
+                      value={field.value ?? ''}
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        field.onChange(v === '' ? undefined : v);
+                      }}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -130,9 +138,13 @@ export default function ProxyField() {
                   <FormControl>
                     <Input
                       type="password"
-                      placeholder="••••••"
+                      placeholder="Optional"
                       {...field}
                       value={field.value ?? ''}
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        field.onChange(v === '' ? undefined : v);
+                      }}
                     />
                   </FormControl>
                   <FormMessage />

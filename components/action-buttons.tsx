@@ -351,7 +351,7 @@ export default function ActionButtons({
                 onClick={() => setConfirmOpen(true)}
                 className="text-red-400 focus:text-red-300"
               >
-                <Trash2 className="mr-2 h-3.5 w-3.5" />
+                <Trash2 className="mr-2 h-3.5 w-3.5 text-red-400" />
                 Delete
               </DropdownMenuItem>
             </>
