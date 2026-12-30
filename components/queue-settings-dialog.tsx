@@ -4,6 +4,7 @@ import { Clock } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { TimePicker } from '@/components/ui/date-time-picker';
 import {
   Dialog,
   DialogContent,
@@ -115,13 +116,11 @@ export function QueueSettingsDialog({
                   >
                     Start at
                   </FieldLabel>
-                  <Input
+                  <TimePicker
                     id="queue-start-time"
-                    type="time"
-                    aria-labelledby="queue-start-time-label"
+                    ariaLabelledBy="queue-start-time-label"
                     value={startTime}
-                    onChange={(e) => setStartTime(e.target.value || '00:00')}
-                    className="bg-input border-border text-foreground focus-visible:border-foreground/30 h-8 w-full rounded-md border px-2.5 text-xs tabular-nums shadow-none focus-visible:ring-0"
+                    onChange={setStartTime}
                   />
                 </Field>
                 <Field className="gap-1">
@@ -132,13 +131,11 @@ export function QueueSettingsDialog({
                   >
                     Stop at
                   </FieldLabel>
-                  <Input
+                  <TimePicker
                     id="queue-stop-time"
-                    type="time"
-                    aria-labelledby="queue-stop-time-label"
+                    ariaLabelledBy="queue-stop-time-label"
                     value={stopTime}
-                    onChange={(e) => setStopTime(e.target.value || '00:00')}
-                    className="bg-input border-border text-foreground focus-visible:border-foreground/30 h-8 w-full rounded-md border px-2.5 text-xs tabular-nums shadow-none focus-visible:ring-0"
+                    onChange={setStopTime}
                   />
                 </Field>
               </div>

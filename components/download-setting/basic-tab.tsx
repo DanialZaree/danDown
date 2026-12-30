@@ -2,6 +2,7 @@
 
 import { useFormContext } from 'react-hook-form';
 
+import { DateTimePicker } from '../ui/date-time-picker';
 import { FormControl, FormDescription, FormField, FormItem, FormLabel } from '../ui/form';
 import { Input } from '../ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
@@ -84,7 +85,7 @@ export default function BasicTab({ handleKeyPress }: BasicTabProps) {
                 />
               </FormControl>
               <FormDescription>
-                Parallel connections with dynamic work-stealing (1–16).
+                Parallel connections with dynamic work-stealing (1–32).
               </FormDescription>
               <FormMessage />
             </FormItem>
@@ -99,12 +100,7 @@ export default function BasicTab({ handleKeyPress }: BasicTabProps) {
           <FormItem className="flex-col gap-1">
             <FormLabel htmlFor="scheduleAt">Schedule start (optional)</FormLabel>
             <FormControl>
-              <Input
-                id="scheduleAt"
-                type="datetime-local"
-                value={field.value ?? ''}
-                onChange={(e) => field.onChange(e.target.value)}
-              />
+              <DateTimePicker id="scheduleAt" value={field.value ?? ''} onChange={field.onChange} />
             </FormControl>
             <FormDescription>
               Leave blank to start immediately, or pick a future time.

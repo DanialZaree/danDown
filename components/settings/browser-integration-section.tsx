@@ -42,6 +42,7 @@ export function BrowserIntegrationSection({
 
       <div className="bg-card border-border divide-border divide-y rounded-xl border">
         <SettingRow
+          stacked
           title="Chrome / Edge / Firefox extension"
           description="Install directly from the Chrome Web Store or Firefox Add-ons, or open the local extension folder"
         >
