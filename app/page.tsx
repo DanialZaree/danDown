@@ -4,6 +4,12 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { save } from '@tauri-apps/plugin-dialog';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { toast } from 'sonner';
+
+import { BatchImportDialog } from '@/components/batch-import-dialog';
+import DownloadBar from '@/components/download-bar';
+import { EmptyDownloadsIntro, type EmptyDownloadsVariant } from '@/components/empty-download-intro';
 import {
   DownloadIcon,
   FileDown,
@@ -16,13 +22,7 @@ import {
   Trash2,
   Upload,
   X,
-} from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { toast } from 'sonner';
-
-import { BatchImportDialog } from '@/components/batch-import-dialog';
-import DownloadBar from '@/components/download-bar';
-import { EmptyDownloadsIntro, type EmptyDownloadsVariant } from '@/components/empty-download-intro';
+} from '@/components/icons';
 import { QueueSettingsDialog } from '@/components/queue-settings-dialog';
 import { StatusFooter } from '@/components/status-footer';
 import { Button } from '@/components/ui/button';

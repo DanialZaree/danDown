@@ -2,6 +2,10 @@
 
 import { invoke } from '@tauri-apps/api/core';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { toast } from 'sonner';
+
+import { useDownloads } from '@/components/download-context';
 import {
   ClipboardPaste,
   File as GenericFileIcon,
@@ -16,11 +20,7 @@ import {
   MoreHorizontal,
   Plus,
   Search,
-} from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { toast } from 'sonner';
-
-import { useDownloads } from '@/components/download-context';
+} from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {

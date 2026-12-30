@@ -1,9 +1,9 @@
 'use client';
 
 import { invoke } from '@tauri-apps/api/core';
-import { RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { RefreshCw } from '@/components/icons';
 import { SettingRow, type YtdlpStatusInfo } from '@/components/settings/setting-row';
 import { Button } from '@/components/ui/button';
 

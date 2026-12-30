@@ -12,7 +12,7 @@ import {
   FileCog,
   FileKey,
   FileLock2,
-} from 'lucide-react';
+} from '@/components/icons';
 
 import type { JSX } from 'react';
 

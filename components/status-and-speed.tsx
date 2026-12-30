@@ -2,8 +2,9 @@
 
 import { listen } from '@tauri-apps/api/event';
 import { clsx } from 'clsx';
-import { ChevronDown, ChevronUp } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
+
+import { ChevronDown, ChevronUp } from '@/components/icons';
 
 import { SpeedChart, type SpeedPoint } from './speed-chart';
 import { Status } from './types';

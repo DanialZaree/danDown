@@ -1,6 +1,6 @@
 'use client';
 
-import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Clock, X } from 'lucide-react';
+import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Clock, X } from '@/components/icons';
 import { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';

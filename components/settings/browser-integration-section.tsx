@@ -2,10 +2,10 @@
 
 import { invoke } from '@tauri-apps/api/core';
 import { openUrl } from '@tauri-apps/plugin-opener';
-import { ExternalLink, FolderOpen } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { CHROME_WEB_STORE_URL, FIREFOX_ADDONS_URL } from '@/components/app-context-menu';
+import { ExternalLink, FolderOpen } from '@/components/icons';
 import { SettingRow } from '@/components/settings/setting-row';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

@@ -2,9 +2,10 @@
 
 import { open } from '@tauri-apps/plugin-dialog';
 import { platform as getPlatform } from '@tauri-apps/plugin-os';
-import { FolderOpen } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useFormContext } from 'react-hook-form';
+
+import { FolderOpen } from '@/components/icons';
 
 import { Button } from '../ui/button';
 import { FormControl, FormField, FormItem, FormLabel } from '../ui/form';

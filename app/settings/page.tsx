@@ -4,12 +4,12 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { open } from '@tauri-apps/plugin-dialog';
 import { openPath, openUrl } from '@tauri-apps/plugin-opener';
-import { FolderOpen, Monitor, Moon, RefreshCw, Sun } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
 import { useDownloads } from '@/components/download-context';
+import { FolderOpen, Monitor, Moon, RefreshCw, Sun } from '@/components/icons';
 import { BrowserIntegrationSection } from '@/components/settings/browser-integration-section';
 import { SettingRow, type YtdlpStatusInfo } from '@/components/settings/setting-row';
 import { VideoSitesSection } from '@/components/settings/video-sites-section';
