@@ -19,7 +19,7 @@
 
 If you like **danDown**, consider starring the repository — it helps others discover the project.
 
-[Overview](#overview) • [Features](#features) • [Installation](#installation) • [Browser Extensions](#browser-extensions) • [Architecture](#architecture) • [Build from Source](#build-from-source) • [Website](https://dandown.tech)
+[Overview](#overview) • [Demo](#demo) • [Features](#features) • [Installation](#installation) • [Browser Extensions](#browser-extensions) • [Architecture](#architecture) • [Build from Source](#build-from-source) • [Website](https://dandown.tech)
 
 <br />
 
@@ -34,6 +34,10 @@ If you like **danDown**, consider starring the repository — it helps others di
 > [!TIP]
 > On macOS, install danDown in a single command via Homebrew:
 > `brew install --cask danialzaree/tap/dandown`
+
+## Demo
+
+https://github.com/user-attachments/assets/240dd8f3-3a35-4902-a99c-e3b49918b4ed
 
 ## Features
 
