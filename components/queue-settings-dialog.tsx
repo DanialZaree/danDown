@@ -3,7 +3,6 @@
 import { Clock } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-import { TimePicker } from '@/components/reui/time-picker';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -116,13 +115,13 @@ export function QueueSettingsDialog({
                   >
                     Start at
                   </FieldLabel>
-                  <TimePicker
+                  <Input
                     id="queue-start-time"
+                    type="time"
                     aria-labelledby="queue-start-time-label"
-                    hourCycle={12}
                     value={startTime}
-                    onValueChange={(v) => setStartTime(v ?? '00:00')}
-                    className="bg-input border-border focus-visible:border-foreground/30 h-8 w-full px-2.5 text-xs shadow-none focus-visible:ring-0"
+                    onChange={(e) => setStartTime(e.target.value || '00:00')}
+                    className="bg-input border-border text-foreground focus-visible:border-foreground/30 h-8 w-full rounded-md border px-2.5 text-xs tabular-nums shadow-none focus-visible:ring-0"
                   />
                 </Field>
                 <Field className="gap-1">
@@ -133,13 +132,13 @@ export function QueueSettingsDialog({
                   >
                     Stop at
                   </FieldLabel>
-                  <TimePicker
+                  <Input
                     id="queue-stop-time"
+                    type="time"
                     aria-labelledby="queue-stop-time-label"
-                    hourCycle={12}
                     value={stopTime}
-                    onValueChange={(v) => setStopTime(v ?? '00:00')}
-                    className="bg-input border-border focus-visible:border-foreground/30 h-8 w-full px-2.5 text-xs shadow-none focus-visible:ring-0"
+                    onChange={(e) => setStopTime(e.target.value || '00:00')}
+                    className="bg-input border-border text-foreground focus-visible:border-foreground/30 h-8 w-full rounded-md border px-2.5 text-xs tabular-nums shadow-none focus-visible:ring-0"
                   />
                 </Field>
               </div>
@@ -179,7 +178,7 @@ export function QueueSettingsDialog({
             type="button"
             size="sm"
             onClick={handleSave}
-            className="bg-white text-black hover:bg-zinc-200"
+            className="bg-primary text-primary-foreground hover:bg-primary/90"
           >
             Save queue settings
           </Button>
