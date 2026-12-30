@@ -14,6 +14,7 @@
 [![Rust](https://img.shields.io/badge/Rust-Tokio-000000?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org)
 [![Tauri v2](https://img.shields.io/badge/Tauri-v2-24c8db?style=flat-square&logo=tauri&logoColor=white)](https://v2.tauri.app)
 [![Next.js](https://img.shields.io/badge/Next.js-15-000000?style=flat-square&logo=nextdotjs&logoColor=white)](https://nextjs.org)
+[![Listed on Rustyard](https://rustyard.store/badge.svg)](https://rustyard.store/apps/dandown/)
 [![License](https://img.shields.io/github/license/DanialZaree/danDown?style=flat-square&color=64748b)](LICENSE-MIT)
 
 If you like **danDown**, consider starring the repository — it helps others discover the project.
@@ -40,7 +41,7 @@ If you like **danDown**, consider starring the repository — it helps others di
   <tr>
     <td width="50%" valign="top">
       <h3>Dual-Engine Speed</h3>
-      Multi-threaded chunked Rust HTTP/HTTPS engine paired with bundled <code>aria2c</code> for BitTorrent (<code>.torrent</code>), Magnet links, FTP, and SFTP.
+      Multi-threaded chunked Rust HTTP/HTTPS engine (up to 32 parallel connections, with HTTP/HTTPS/SOCKS5 proxy support) paired with bundled <code>aria2c</code> for BitTorrent (<code>.torrent</code>), Magnet links, FTP, and SFTP.
     </td>
     <td width="50%" valign="top">
       <h3>Video &amp; Audio (1,000+ Sites)</h3>
