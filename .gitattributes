@@ -1,1 +1,6 @@
 * text=auto eol=lf
+
+# Vendored third-party UI primitives (shadcn/ui & ReUI) and static GitHub Pages docs
+components/ui/** linguist-vendored
+components/reui/** linguist-vendored
+docs/** linguist-documentation
