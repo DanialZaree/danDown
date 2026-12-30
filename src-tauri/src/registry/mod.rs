@@ -150,6 +150,9 @@ impl Registry {
     }
 
     fn detect_max_concurrent_tasks() -> usize {
-        (num_cpus::get() * 32).max(320)
+        let cpus = std::thread::available_parallelism()
+            .map(|n| n.get())
+            .unwrap_or(4);
+        (cpus * 32).max(320)
     }
 }
