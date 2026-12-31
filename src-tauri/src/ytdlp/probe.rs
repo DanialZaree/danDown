@@ -600,14 +600,58 @@ pub async fn probe_formats(
     let mut muxed_heights: BTreeMap<u64, (u8, u64)> = BTreeMap::new();
     let mut best_audio_size: Option<(u8, u64)> = None;
     let mut has_video_stream = false;
+    let mut has_audio_stream = false;
     let mut best_audio_ext: Option<String> = None;
+
+    let is_video_ext = |ext: &str| {
+        matches!(
+            ext,
+            "mp4" | "webm" | "mkv" | "mov" | "flv" | "m4v" | "ts" | "gif" | "3gp" | "avi"
+        )
+    };
+    let is_audio_ext = |ext: &str| {
+        matches!(
+            ext,
+            "m4a" | "mp3" | "opus" | "ogg" | "flac" | "wav" | "aac" | "weba"
+        )
+    };
 
     if let Some(arr) = json.get("formats").and_then(Value::as_array) {
         let dur_secs = duration.unwrap_or(0.0);
         for fmt in arr {
-            let vcodec = fmt.get("vcodec").and_then(Value::as_str).unwrap_or("none");
-            let acodec = fmt.get("acodec").and_then(Value::as_str).unwrap_or("none");
+            let vcodec_opt = fmt.get("vcodec").and_then(Value::as_str);
+            let acodec_opt = fmt.get("acodec").and_then(Value::as_str);
+            let vcodec = vcodec_opt.unwrap_or("");
+            let acodec = acodec_opt.unwrap_or("");
             let ext_str = fmt.get("ext").and_then(Value::as_str).unwrap_or("");
+            let lower_ext = ext_str.to_ascii_lowercase();
+            let height_opt = fmt.get("height").and_then(Value::as_u64).filter(|&h| h > 0);
+            let width_opt = fmt.get("width").and_then(Value::as_u64).filter(|&w| w > 0);
+            let fps_opt = fmt.get("fps").and_then(Value::as_f64).filter(|&f| f > 0.0);
+            let vbr_opt = fmt.get("vbr").and_then(Value::as_f64).filter(|&b| b > 0.0);
+
+            // Many extractors (including X/Twitter GIFs & direct MP4s, Reddit, Instagram, etc.)
+            // omit `vcodec` (null) even for video/GIF streams. Only treat a format as explicitly
+            // video-less when `vcodec == "none"`, or when it has an audio-only extension with no dimensions.
+            let fmt_is_video = if vcodec == "none" {
+                false
+            } else if !vcodec.is_empty() {
+                true
+            } else {
+                height_opt.is_some()
+                    || width_opt.is_some()
+                    || fps_opt.is_some()
+                    || vbr_opt.is_some()
+                    || is_video_ext(&lower_ext)
+            };
+
+            let fmt_is_audio_only = !fmt_is_video
+                && (acodec != "none" && (!acodec.is_empty() || is_audio_ext(&lower_ext)));
+
+            if acodec != "none" && (!acodec.is_empty() || is_audio_ext(&lower_ext)) {
+                has_audio_stream = true;
+            }
+
             let exact_size = fmt
                 .get("filesize")
                 .and_then(Value::as_u64)
@@ -642,12 +686,8 @@ pub async fn probe_formats(
                 _ => (None, false),
             };
 
-            if vcodec == "none" && acodec != "none" {
-                let lower_ext = ext_str.to_ascii_lowercase();
-                if matches!(
-                    lower_ext.as_str(),
-                    "m4a" | "mp3" | "opus" | "ogg" | "flac" | "wav" | "aac"
-                ) {
+            if fmt_is_audio_only {
+                if is_audio_ext(&lower_ext) {
                     best_audio_ext = Some(lower_ext.clone());
                 }
                 if let Some(sz) = size_opt {
@@ -666,9 +706,9 @@ pub async fn probe_formats(
                 }
             }
 
-            if vcodec != "none" {
+            if fmt_is_video {
                 has_video_stream = true;
-                if let Some(h) = fmt.get("height").and_then(Value::as_u64) {
+                if let Some(h) = height_opt {
                     let tier = match h {
                         2000.. => 2160,
                         1300.. => 1440,
@@ -679,14 +719,14 @@ pub async fn probe_formats(
                         _ => 0,
                     };
                     if tier > 0 {
-                        let target_map = if acodec != "none" {
+                        let target_map = if acodec != "none" && !acodec.is_empty() {
                             &mut muxed_heights
                         } else {
                             &mut video_only_heights
                         };
                         let is_h264_mp4 = vcodec.starts_with("avc1")
                             || vcodec.starts_with("h264")
-                            || ext_str.eq_ignore_ascii_case("mp4");
+                            || lower_ext == "mp4";
                         let cur = target_map.entry(tier).or_insert((0, 0));
                         if let Some(sz) = size_opt {
                             let prio: u8 = match (is_exact, is_h264_mp4) {
@@ -708,12 +748,30 @@ pub async fn probe_formats(
         }
     }
 
+    // Fallback to top-level metadata for single-format extractors (e.g. X GIFs or direct media)
+    // where `formats` may be empty or lack codec tags.
+    if !has_video_stream {
+        let top_vcodec = json.get("vcodec").and_then(Value::as_str).unwrap_or("");
+        let top_ext = json
+            .get("ext")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        let top_has_dims = json.get("height").and_then(Value::as_u64).unwrap_or(0) > 0
+            || json.get("width").and_then(Value::as_u64).unwrap_or(0) > 0;
+        if top_vcodec != "none" && (!top_vcodec.is_empty() || top_has_dims || is_video_ext(&top_ext))
+        {
+            has_video_stream = true;
+        }
+    }
+
     let best_audio_bytes = best_audio_size.map(|(_, sz)| sz);
 
-    let is_audio_only_media = !has_video_stream
-        || (muxed_heights.is_empty()
-            && video_only_heights.is_empty()
-            && is_audio_only_site_url(&webpage_url));
+    let is_audio_only_media = if is_audio_only_site_url(&webpage_url) {
+        !has_video_stream
+    } else {
+        !has_video_stream && has_audio_stream
+    };
 
     let mut formats = Vec::new();
 
@@ -825,13 +883,15 @@ pub async fn probe_formats(
             });
         }
 
-        formats.push(VideoFormatOption {
-            format_id: "ba/b".to_string(),
-            label: "Audio Only (Best)".to_string(),
-            ext: "m4a".to_string(),
-            filesize: best_audio_bytes,
-            is_audio_only: true,
-        });
+        if has_audio_stream || is_youtube_url(&webpage_url) {
+            formats.push(VideoFormatOption {
+                format_id: "ba/b".to_string(),
+                label: "Audio Only (Best)".to_string(),
+                ext: "m4a".to_string(),
+                filesize: best_audio_bytes,
+                is_audio_only: true,
+            });
+        }
     }
 
     Ok(VideoProbeInfo {
