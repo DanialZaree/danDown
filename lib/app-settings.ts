@@ -340,7 +340,11 @@ export function isSupportedVideoSiteUrl(rawUrl: string): boolean {
       (host === 'x.com' ||
         host.endsWith('.x.com') ||
         host === 'twitter.com' ||
-        host.endsWith('.twitter.com')) &&
+        host.endsWith('.twitter.com') ||
+        host === 'fxtwitter.com' ||
+        host === 'vxtwitter.com' ||
+        host === 'fixupx.com' ||
+        host === 'fixvx.com') &&
       (path.includes('/status/') || path.includes('/i/broadcasts/'))
     ) {
       return true;
@@ -365,8 +369,11 @@ export function isSupportedVideoSiteUrl(rawUrl: string): boolean {
       return true;
     }
     if (
-      (host === 'reddit.com' || host.endsWith('.reddit.com') || host === 'v.redd.it') &&
-      (host === 'v.redd.it' || path.includes('/comments/'))
+      (host === 'reddit.com' ||
+        host.endsWith('.reddit.com') ||
+        host === 'v.redd.it' ||
+        host === 'redd.it') &&
+      (host === 'v.redd.it' || host === 'redd.it' || path.includes('/comments/'))
     ) {
       return true;
     }
@@ -393,10 +400,67 @@ export function isSupportedVideoSiteUrl(rawUrl: string): boolean {
     ) {
       return true;
     }
+    if (
+      (host === 'bandcamp.com' || host.endsWith('.bandcamp.com')) &&
+      (path.startsWith('/track/') || path.startsWith('/album/'))
+    ) {
+      return true;
+    }
+    if (
+      (host === 'mixcloud.com' || host.endsWith('.mixcloud.com')) &&
+      path.split('/').filter(Boolean).length >= 2
+    ) {
+      return true;
+    }
+    if (
+      (host === 'audiomack.com' || host.endsWith('.audiomack.com')) &&
+      (path.includes('/song/') || path.includes('/album/'))
+    ) {
+      return true;
+    }
     if ((host === 'rumble.com' || host.endsWith('.rumble.com')) && path.startsWith('/v')) {
       return true;
     }
-    if ((host === 'bilibili.com' || host.endsWith('.bilibili.com')) && path.startsWith('/video/')) {
+    if (
+      (host === 'bilibili.com' || host.endsWith('.bilibili.com') || host === 'b23.tv') &&
+      (host === 'b23.tv' || path.startsWith('/video/'))
+    ) {
+      return true;
+    }
+    if (
+      (host === 'kick.com' || host.endsWith('.kick.com')) &&
+      (path.includes('/videos/') || path.includes('/clips/'))
+    ) {
+      return true;
+    }
+    if (
+      (host === 'threads.net' ||
+        host.endsWith('.threads.net') ||
+        host === 'threads.com' ||
+        host.endsWith('.threads.com')) &&
+      path.includes('/post/')
+    ) {
+      return true;
+    }
+    if (host === 'bsky.app' && path.includes('/post/')) {
+      return true;
+    }
+    if (
+      (host === 'pinterest.com' || host.endsWith('.pinterest.com') || host === 'pin.it') &&
+      (host === 'pin.it' || path.startsWith('/pin/'))
+    ) {
+      return true;
+    }
+    if ((host === 'streamable.com' || host.endsWith('.streamable.com')) && path.length > 1) {
+      return true;
+    }
+    if ((host === 'loom.com' || host.endsWith('.loom.com')) && path.startsWith('/share/')) {
+      return true;
+    }
+    if (
+      (host === 'vk.com' || host.endsWith('.vk.com') || host === 'vkvideo.ru') &&
+      (path.includes('/video') || path.includes('/clip'))
+    ) {
       return true;
     }
     return false;

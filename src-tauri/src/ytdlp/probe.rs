@@ -102,6 +102,10 @@ pub fn is_supported_video_site_url(raw_url: &str) -> bool {
         || host.ends_with(".x.com")
         || host == "twitter.com"
         || host.ends_with(".twitter.com")
+        || host == "fxtwitter.com"
+        || host == "vxtwitter.com"
+        || host == "fixupx.com"
+        || host == "fixvx.com"
     {
         return path.contains("/status/") || path.contains("/i/broadcasts/");
     }
@@ -115,8 +119,12 @@ pub fn is_supported_video_site_url(raw_url: &str) -> bool {
     if host == "twitch.tv" || host.ends_with(".twitch.tv") {
         return path.contains("/videos/") || path.contains("/clip/") || host.starts_with("clips.");
     }
-    if host == "reddit.com" || host.ends_with(".reddit.com") || host == "v.redd.it" {
-        return host == "v.redd.it" || path.contains("/comments/");
+    if host == "reddit.com"
+        || host.ends_with(".reddit.com")
+        || host == "v.redd.it"
+        || host == "redd.it"
+    {
+        return host == "v.redd.it" || host == "redd.it" || path.contains("/comments/");
     }
     if host == "facebook.com" || host.ends_with(".facebook.com") || host == "fb.watch" {
         return host == "fb.watch"
@@ -132,11 +140,45 @@ pub fn is_supported_video_site_url(raw_url: &str) -> bool {
     if host == "soundcloud.com" || host.ends_with(".soundcloud.com") {
         return path.split('/').filter(|s| !s.is_empty()).count() >= 2;
     }
+    if host.ends_with(".bandcamp.com") || host == "bandcamp.com" {
+        return path.starts_with("/track/") || path.starts_with("/album/");
+    }
+    if host == "mixcloud.com" || host.ends_with(".mixcloud.com") {
+        return path.split('/').filter(|s| !s.is_empty()).count() >= 2;
+    }
+    if host == "audiomack.com" || host.ends_with(".audiomack.com") {
+        return path.contains("/song/") || path.contains("/album/");
+    }
     if host == "rumble.com" || host.ends_with(".rumble.com") {
         return path.starts_with("/v");
     }
-    if host == "bilibili.com" || host.ends_with(".bilibili.com") {
-        return path.starts_with("/video/");
+    if host == "bilibili.com" || host.ends_with(".bilibili.com") || host == "b23.tv" {
+        return host == "b23.tv" || path.starts_with("/video/");
+    }
+    if host == "kick.com" || host.ends_with(".kick.com") {
+        return path.contains("/videos/") || path.contains("/clips/");
+    }
+    if host == "threads.net"
+        || host.ends_with(".threads.net")
+        || host == "threads.com"
+        || host.ends_with(".threads.com")
+    {
+        return path.contains("/post/");
+    }
+    if host == "bsky.app" {
+        return path.contains("/post/");
+    }
+    if host == "pinterest.com" || host.ends_with(".pinterest.com") || host == "pin.it" {
+        return host == "pin.it" || path.starts_with("/pin/");
+    }
+    if host == "streamable.com" || host.ends_with(".streamable.com") {
+        return path.len() > 1;
+    }
+    if host == "loom.com" || host.ends_with(".loom.com") {
+        return path.starts_with("/share/");
+    }
+    if host == "vk.com" || host.ends_with(".vk.com") || host == "vkvideo.ru" {
+        return path.contains("/video") || path.contains("/clip");
     }
     false
 }
@@ -708,7 +750,13 @@ pub async fn probe_formats(
 
             if fmt_is_video {
                 has_video_stream = true;
-                if let Some(h) = height_opt {
+                // Use the shorter dimension when both width & height are known so vertical videos
+                // (e.g. 1080x1920 TikTok/Reels/Shorts/X) tier as 1080p instead of 1440p.
+                let short_side = match (width_opt, height_opt) {
+                    (Some(w), Some(h)) => Some(w.min(h)),
+                    (_, h) => h,
+                };
+                if let Some(h) = short_side {
                     let tier = match h {
                         2000.. => 2160,
                         1300.. => 1440,
@@ -864,13 +912,13 @@ pub async fn probe_formats(
             let (format_id, estimated) = if ffmpeg_ok {
                 (
                     format!(
-                        "bv*[height<={height}]+ba[ext=m4a]/bv*[height<={height}]+ba/b[height<={height}]/b"
+                        "bv*[height<={height}]+ba[ext=m4a]/bv*[width<={height}]+ba[ext=m4a]/bv*[height<={height}]+ba/bv*[width<={height}]+ba/b[height<={height}]/b[width<={height}]/b"
                     ),
                     (video_sz > 0).then_some(video_sz.saturating_add(audio_pad)),
                 )
             } else {
                 (
-                    format!("b[height<={height}][ext=mp4]/b[height<={height}]/b"),
+                    format!("b[height<={height}][ext=mp4]/b[width<={height}][ext=mp4]/b[height<={height}]/b[width<={height}]/b"),
                     (video_sz > 0).then_some(video_sz),
                 )
             };

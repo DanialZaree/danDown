@@ -131,11 +131,44 @@ mod tests {
         assert!(is_supported_video_site_url(
             "https://x.com/user/status/1234567890"
         ));
+        assert!(is_supported_video_site_url(
+            "https://fxtwitter.com/user/status/1234567890"
+        ));
+        assert!(is_supported_video_site_url(
+            "https://artist.bandcamp.com/track/demo-song"
+        ));
+        assert!(is_supported_video_site_url(
+            "https://www.mixcloud.com/dj/live-set/"
+        ));
+        assert!(is_supported_video_site_url(
+            "https://audiomack.com/artist/song/track-name"
+        ));
+        assert!(is_supported_video_site_url(
+            "https://www.threads.net/@user/post/ABC123"
+        ));
+        assert!(is_supported_video_site_url(
+            "https://bsky.app/profile/user.bsky.social/post/3l12345"
+        ));
+        assert!(is_supported_video_site_url(
+            "https://kick.com/streamer/clips/clip_123"
+        ));
+        assert!(is_supported_video_site_url(
+            "https://www.pinterest.com/pin/123456789/"
+        ));
+        assert!(is_supported_video_site_url(
+            "https://streamable.com/abc123"
+        ));
+        assert!(is_supported_video_site_url(
+            "https://www.loom.com/share/abc123def456"
+        ));
         assert!(!is_supported_video_site_url(
             "https://cdn.example.com/archive.rar"
         ));
         assert!(!is_supported_video_site_url(
             "https://cdn.example.com/movie.mp4"
+        ));
+        assert!(!is_supported_video_site_url(
+            "https://cdn.example.com/reaction.gif"
         ));
 
         assert!(is_playlist_url(
